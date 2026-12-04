@@ -60,6 +60,8 @@ export interface Data {
   introDone?: boolean
   /** Set once the default good-things category has been offered, so removing it sticks. */
   goodAdded?: boolean
+  /** Set once the Sensory example category has been offered. */
+  sensoryAdded?: boolean
 }
 
 export const GOOD_TRACKER: Tracker = { id: 'good', name: 'Something Good', icon: 'sun', good: true }
@@ -69,54 +71,68 @@ const RETIRED_DEFAULTS = ['arthritis', 'ocd']
 export const newId = () =>
   (globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36))
 
+export const SENSORY_TRACKER: Tracker = { id: 'sensory', name: 'Sensory', icon: 'ear' }
+
 export const defaultData = (): Data => ({
   version: 1,
   trackers: [
     { id: 'migraine', name: 'Migraine', icon: 'bolt' },
     { id: 'overwhelmed', name: 'Overwhelmed', icon: 'waves' },
+    SENSORY_TRACKER,
     { id: 'unsure', name: 'Not Sure Yet', icon: 'question' },
     GOOD_TRACKER,
   ],
   goodAdded: true,
-  entries: exampleEntries(),
-  patterns: [
-    { id: 'ex-p1', trackerId: 'migraine', kind: 'trigger', trigger: 'Bright Light', symptom: 'Headache', severity: 'severe', example: true },
-    { id: 'ex-p2', trackerId: 'migraine', kind: 'support', symptom: 'Headache', tried: 'Dark Room', effect: 'lot', example: true },
-    { id: 'ex-p3', trackerId: 'overwhelmed', kind: 'trigger', trigger: 'Loud Noise', symptom: 'Shutdown', severity: 'moderate', example: true },
-    { id: 'ex-p4', trackerId: 'overwhelmed', kind: 'support', symptom: 'Shutdown', tried: 'Quiet Break', effect: 'lot', example: true },
-  ],
+  sensoryAdded: true,
+  entries: [],
+  patterns: [],
 })
 
-const daysAgo = (n: number) => new Date(Date.now() - n * 86400000).toISOString()
+export interface Starters { triggers: string[]; symptoms: string[]; tried: string[] }
 
-/** Two example events, shown the first time the app opens. */
-function exampleEntries(): Entry[] {
-  return [
-    {
-      id: 'ex-migraine', trackerId: 'migraine', at: daysAgo(1), example: true,
-      triggers: ['Poor Sleep', 'Bright Light', 'Skipped Meal'],
-      symptoms: [{ name: 'Headache', severity: 'severe' }, { name: 'Light Sensitivity', severity: 'moderate' }, { name: 'Nausea', severity: 'mild' }],
-      tried: [{ name: 'Dark Room', effect: 'lot' }, { name: 'Water', effect: 'little' }],
-    },
-    {
-      id: 'ex-overwhelmed', trackerId: 'overwhelmed', at: daysAgo(2), example: true,
-      triggers: ['Loud Noise', 'Crowds', 'Too Many Tasks'],
-      symptoms: [{ name: 'Racing Thoughts', severity: 'moderate' }, { name: 'Irritability', severity: 'mild' }, { name: 'Shutdown', severity: 'moderate' }],
-      tried: [{ name: 'Headphones', effect: 'some' }, { name: 'Quiet Break', effect: 'lot' }],
-    },
-  ]
+/** Suggested chips for the built-in categories, offered until you've used your own. */
+export const STARTERS: Record<string, Starters> = {
+  migraine: {
+    triggers: ['Poor Sleep', 'Bright Light', 'Skipped Meal', 'Stress'],
+    symptoms: ['Headache', 'Light Sensitivity', 'Nausea'],
+    tried: ['Dark Room', 'Water', 'Medication'],
+  },
+  overwhelmed: {
+    triggers: ['Loud Noise', 'Crowds', 'Too Many Tasks'],
+    symptoms: ['Racing Thoughts', 'Irritability', 'Shutdown'],
+    tried: ['Headphones', 'Quiet Break', 'Leave'],
+  },
+  sensory: {
+    triggers: ['Loud Noise', 'Bright Light', 'Scratchy Fabric', 'Strong Smell', 'Food Texture', 'Being Touched'],
+    symptoms: ['Overload', 'Irritability', 'Headache', 'Shutdown', 'Need to Leave'],
+    tried: ['Headphones', 'Sunglasses', 'Change Clothes', 'Quiet Room', 'Leave'],
+  },
+  good: {
+    triggers: ['Music', 'Soft Fabric', 'Time with a Friend', 'Time Outside', 'Favorite Food', 'Quiet'],
+    symptoms: ['Joy', 'Calm', 'Energy', 'Connection'],
+    tried: [],
+  },
 }
 
-export const hasExamples = (d: Data) => d.entries.some((e) => e.example) || d.patterns.some((p) => p.example)
-/** The example categories; removing the examples removes these tiles too unless you've used them. */
-const EXAMPLE_TRACKERS = ['migraine', 'overwhelmed']
+/** The example categories offered on first run; "Remove them" takes away any you haven't used. */
+const EXAMPLE_TRACKERS = ['migraine', 'overwhelmed', 'sensory']
+
+export const hasExamples = (d: Data) => d.trackers.some((t) => EXAMPLE_TRACKERS.includes(t.id))
 
 export function withoutExamples(d: Data): Data {
-  const entries = d.entries.filter((e) => !e.example)
-  const patterns = d.patterns.filter((p) => !p.example)
-  const used = (id: string) => entries.some((e) => e.trackerId === id) || patterns.some((p) => p.trackerId === id)
+  const used = (id: string) => d.entries.some((e) => e.trackerId === id) || d.patterns.some((p) => p.trackerId === id)
   const trackers = d.trackers.filter((t) => !EXAMPLE_TRACKERS.includes(t.id) || used(t.id))
-  return { ...d, trackers, entries, patterns, introDone: true }
+  return { ...d, trackers, introDone: true }
+}
+
+const SENSORY_WORDS = ['noise', 'sound', 'loud', 'music', 'light', 'bright', 'smell', 'scent', 'fabric', 'texture',
+  'touch', 'touched', 'taste', 'food', 'clothes', 'tag', 'crowd', 'quiet', 'soft', 'warm', 'cold', 'hot']
+
+/** Whether a trigger or context sounds sensory: a sensory starter chip, or a word like noise, light or texture. */
+export function isSensory(name: string) {
+  const n = norm(name)
+  const starters = [...STARTERS.sensory.triggers, 'Music', 'Soft Fabric', 'Quiet'].map(norm)
+  return starters.includes(n) || n.split(/\W+/).some((w) => SENSORY_WORDS.includes(w))
 }
 
 const norm = (s: string) => s.trim().toLowerCase()
@@ -181,6 +197,14 @@ export function upgrade(d: Data): Data {
   const used = (id: string) => out.entries.some((e) => e.trackerId === id) || out.patterns.some((p) => p.trackerId === id)
   const trackers = out.trackers.filter((t) => !RETIRED_DEFAULTS.includes(t.id) || used(t.id))
   if (trackers.length !== out.trackers.length) out = { ...out, trackers }
+  if (out.entries.some((e) => e.example) || out.patterns.some((p) => p.example))
+    out = { ...out, entries: out.entries.filter((e) => !e.example), patterns: out.patterns.filter((p) => !p.example) }
+  if (!out.sensoryAdded) {
+    const add = !out.introDone && !out.trackers.some((t) => t.id === SENSORY_TRACKER.id)
+    const at = out.trackers.findIndex((t) => t.id === 'overwhelmed') + 1 || out.trackers.length
+    const trackers = add ? [...out.trackers.slice(0, at), SENSORY_TRACKER, ...out.trackers.slice(at)] : out.trackers
+    out = { ...out, sensoryAdded: true, trackers }
+  }
   if (!out.goodAdded) {
     const hasGood = out.trackers.some((t) => t.good || t.id === GOOD_TRACKER.id)
     out = { ...out, goodAdded: true, trackers: hasGood ? out.trackers : [...out.trackers, GOOD_TRACKER] }

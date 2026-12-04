@@ -61,10 +61,12 @@ describe('evidence', () => {
 })
 
 describe('examples', () => {
-  it('starts with a Migraine and an Overwhelmed example that can be removed', async () => {
+  it('starts with example categories and no events', async () => {
     const { hasExamples, withoutExamples } = await import('./model')
     const d = defaultData()
-    expect(d.entries.map((e) => e.trackerId).sort()).toEqual(['migraine', 'overwhelmed'])
+    expect(d.entries).toEqual([])
+    expect(d.patterns).toEqual([])
+    expect(d.trackers.map((t) => t.id)).toEqual(['migraine', 'overwhelmed', 'sensory', 'unsure', 'good'])
     expect(hasExamples(d)).toBe(true)
     const cleared = withoutExamples(d)
     expect(hasExamples(cleared)).toBe(false)
@@ -74,14 +76,29 @@ describe('examples', () => {
 
   it('keeps an example tile you have logged your own events in', async () => {
     const { withoutExamples } = await import('./model')
-    const d = { ...defaultData(), entries: [...defaultData().entries, entry({ trackerId: 'migraine' })] }
+    const d = { ...defaultData(), entries: [entry({ trackerId: 'migraine' })] }
     expect(withoutExamples(d).trackers.map((t) => t.id)).toContain('migraine')
+  })
+
+  it('removes preloaded example events from older saves', () => {
+    const d = upgrade({ ...defaultData(), entries: [entry({ example: true }), entry({ id: 'mine' })] })
+    expect(d.entries.map((e) => e.id)).toEqual(['mine'])
+  })
+})
+
+describe('sensory', () => {
+  it('recognises sensory triggers and joys', async () => {
+    const { isSensory } = await import('./model')
+    expect(isSensory('Scratchy Fabric')).toBe(true)
+    expect(isSensory('loud music next door')).toBe(true)
+    expect(isSensory('Soft Fabric')).toBe(true)
+    expect(isSensory('Skipped Meal')).toBe(false)
   })
 })
 
 describe('upgrading saved categories', () => {
   const old = (extra: Partial<Data> = {}): Data => ({
-    version: 1, entries: [], patterns: [],
+    version: 1, entries: [], patterns: [], introDone: true,
     trackers: [
       { id: 'migraine', name: 'Migraine', icon: 'bolt' },
       { id: 'arthritis', name: 'Arthritis Flare', icon: 'joint' },
@@ -94,6 +111,9 @@ describe('upgrading saved categories', () => {
     expect(d.trackers.map((t) => t.id)).toEqual(['migraine', 'good'])
     const removed = { ...d, trackers: d.trackers.filter((t) => t.id !== 'good') }
     expect(upgrade(removed).trackers.map((t) => t.id)).toEqual(['migraine'])
+  })
+  it('offers the Sensory example only while the examples note is still open', () => {
+    expect(upgrade(old({ introDone: false })).trackers.map((t) => t.id)).toEqual(['migraine', 'sensory', 'good'])
   })
   it('keeps a retired category that has events', () => {
     const d = upgrade(old({ entries: [entry({ trackerId: 'ocd' })] }))

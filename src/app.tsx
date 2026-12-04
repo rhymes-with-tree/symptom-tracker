@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import {
-  EFFECTS, SEVERITIES, effectLabel, severityLabel, effectPattern, evidence, hasExamples, newId, vocabulary, withoutExamples,
+  EFFECTS, SEVERITIES, effectLabel, severityLabel, effectPattern, evidence, hasExamples, isSensory, newId, STARTERS, vocabulary, withoutExamples,
   type Data, type Effect, type Entry, type Pattern, type Severity, type Tracker,
 } from './model'
 import { exportFile, importFile, load, save } from './store'
@@ -69,10 +69,13 @@ export function App() {
       const t = screen.trackerId ? tracker(screen.trackerId) : undefined
       if (!t) return <ChooseTracker data={data} onBack={back} onPick={(id) => setScreen({ name: 'addPattern', trackerId: id })} />
       const v = vocabulary(data, t.id)
+      const st = STARTERS[t.id]
+      const merge = (mine: string[], extra: string[] = []) =>
+        [...mine, ...extra.filter((x) => !mine.some((m) => m.toLowerCase() === x.toLowerCase()))]
       const known: Entry = {
-        id: '', trackerId: t.id, at: '', triggers: v.triggers,
-        symptoms: v.symptoms.map((name) => ({ name, severity: 'mild' as Severity })),
-        tried: [...new Set([...v.helped, ...v.tried])].map((name) => ({ name, effect: 'some' as Effect })),
+        id: '', trackerId: t.id, at: '', triggers: merge(v.triggers, st?.triggers),
+        symptoms: merge(v.symptoms, st?.symptoms).map((name) => ({ name, severity: 'mild' as Severity })),
+        tried: merge([...new Set([...v.helped, ...v.tried])], st?.tried).map((name) => ({ name, effect: 'some' as Effect })),
       }
       return (
         <NoticePattern entry={known} title={t.name} good={t.good} free onBack={back}
@@ -136,7 +139,7 @@ function Home({ data, onPick, onUpdate, go, update }: {
 
       {!data.introDone && hasExamples(data) && (
         <div class="intro">
-          <p><strong>Migraine</strong> and <strong>Overwhelmed</strong> are examples, with a sample event in My Events and My Patterns.</p>
+          <p><strong>Migraine</strong>, <strong>Overwhelmed</strong> and <strong>Sensory</strong> are example categories, set up with starter chips.</p>
           <div class="row">
             <button class="primary" onClick={() => update({ ...data, introDone: true })}>Keep them</button>
             <button class="secondary" onClick={() => update(withoutExamples(data))}>Remove them</button>
@@ -215,7 +218,9 @@ function LogScreen({ data, initial, isNew, onSave, onDelete, onBack, onAddTracke
   const vocab = useMemo(() => vocabulary(data, e.trackerId), [data, e.trackerId])
   const has = (list: string[], n: string) => list.some((x) => x.toLowerCase() === n.toLowerCase())
 
-  const triggerOptions = [...e.triggers, ...vocab.triggers.filter((t) => !has(e.triggers, t))]
+  const starters = STARTERS[e.trackerId]
+  const withStarters = (mine: string[], extra: string[] = []) => [...mine, ...extra.filter((x) => !has(mine, x))]
+  const triggerOptions = withStarters([...e.triggers, ...vocab.triggers.filter((t) => !has(e.triggers, t))], starters?.triggers)
   const toggleTrigger = (t: string) =>
     setE({ ...e, triggers: has(e.triggers, t) ? e.triggers.filter((x) => x.toLowerCase() !== t.toLowerCase()) : [...e.triggers, t] })
 
@@ -259,7 +264,7 @@ function LogScreen({ data, initial, isNew, onSave, onDelete, onBack, onAddTracke
           )
         })}
         <div class="chips">
-          {vocab.symptoms.filter((s) => !has(symptomNames, s)).slice(0, 8).map((s) => (
+          {withStarters(vocab.symptoms.slice(0, 8), starters?.symptoms).filter((s) => !has(symptomNames, s)).map((s) => (
             <button key={s} class="chip ghost" onClick={() => addSymptom(s)}>+ {s}</button>
           ))}
           <Adder label={good ? 'Add what it led to' : 'Add a symptom'} onAdd={addSymptom} />
@@ -313,7 +318,7 @@ function LogScreen({ data, initial, isNew, onSave, onDelete, onBack, onAddTracke
           </div>
         ))}
         <div class="chips">
-          {vocab.helped.filter((s) => !has(triedNames, s)).map((s) => (
+          {withStarters(vocab.helped, starters?.tried).filter((s) => !has(triedNames, s)).map((s) => (
             <button key={s} class="chip ghost" onClick={() => addTried(s)}>+ {s}</button>
           ))}
           <Adder label="Add something you tried" onAdd={addTried} />
@@ -381,54 +386,70 @@ function PatternsScreen({ data, update, onBack, onAdd, onShow }: {
   onShow: (ids: string[], label: string) => void
 }) {
   const [editing, setEditing] = useState<string | null>(null)
-  const withPatterns = data.trackers.filter((t) => data.patterns.some((p) => p.trackerId === t.id))
   const remove = (id: string) => update({ ...data, patterns: data.patterns.filter((p) => p.id !== id) })
+  const trackerOf = (p: Pattern) => data.trackers.find((t) => t.id === p.trackerId)
+  // Sensory icks and joys are gathered together at the top, whatever category they were noted under.
+  const sensory = (p: Pattern) => p.kind === 'trigger' && (p.trackerId === 'sensory' || isSensory(p.trigger))
+  const icks = data.patterns.filter((p) => sensory(p) && !trackerOf(p)?.good)
+  const joys = data.patterns.filter((p) => sensory(p) && trackerOf(p)?.good)
+  const rest = data.patterns.filter((p) => !sensory(p))
+  const withPatterns = data.trackers.filter((t) => rest.some((p) => p.trackerId === t.id))
+
+  const row = (p: Pattern, isEditing: boolean, showCategory = false) => {
+    const t = trackerOf(p)
+    return (
+      <li key={p.id} class="prow">
+        <span class="sr-only">{patternText(p, t?.good)}</span>
+        {p.kind === 'trigger' ? (
+          <span class="prow-text" aria-hidden="true">
+            {lc(p.trigger)}
+            <svg class="parrow" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15 M13 6l6 6-6 6" /></svg>
+            {lc(p.symptom)}
+            {p.severity && <span class="badge">{severityLabel(p.severity, t?.good)}</span>}
+            {showCategory && t && <span class="pcat">{t.name}</span>}
+          </span>
+        ) : (
+          <span class="prow-text" aria-hidden="true">
+            {lc(p.tried)} for {lc(p.symptom)}
+            <span class={`badge ${p.effect === 'worse' || p.effect === 'none' ? 'badge-dark' : 'badge-sage'}`}>{effectPattern(p.effect)}</span>
+          </span>
+        )}
+        <Evidence data={data} p={p} onShow={onShow} />
+        {isEditing && <button class="x" aria-label={`Remove ${patternText(p, t?.good)}`} onClick={() => remove(p.id)}>×</button>}
+      </li>
+    )
+  }
+
+  const card = (key: string, icon: string, name: string, groups: { label: string; items: Pattern[] }[], showCategory = false) => {
+    const isEditing = editing === key
+    return (
+      <article class="pcard" key={key}>
+        <div class="pcard-head">
+          <span class="tile-icon"><Icon name={icon} size={24} /></span>
+          <strong>{name}</strong>
+          <button class="link small" onClick={() => setEditing(isEditing ? null : key)}>{isEditing ? 'done' : 'edit'}</button>
+        </div>
+        {groups.filter((g) => g.items.length).map((g) => (
+          <div key={g.label}>
+            <h3>{g.label}</h3>
+            <ul>{g.items.map((p) => row(p, isEditing, showCategory))}</ul>
+          </div>
+        ))}
+      </article>
+    )
+  }
+
   return (
     <main class="app">
       <Header title="Patterns" onBack={onBack} />
+      {(icks.length > 0 || joys.length > 0) &&
+        card('__sensory', 'ear', 'Sensory', [{ label: 'Icks', items: icks }, { label: 'Joys', items: joys }], true)}
       {withPatterns.map((t) => {
-        const mine = data.patterns.filter((p) => p.trackerId === t.id)
-        const groups = [
+        const mine = rest.filter((p) => p.trackerId === t.id)
+        return card(t.id, t.icon, t.name, [
           { label: t.good ? 'Leads to' : 'Triggers', items: mine.filter((p) => p.kind === 'trigger') },
           { label: 'Supports', items: mine.filter((p) => p.kind === 'support') },
-        ]
-        const isEditing = editing === t.id
-        return (
-          <article class="pcard" key={t.id}>
-            <div class="pcard-head">
-              <span class="tile-icon"><Icon name={t.icon} size={24} /></span>
-              <strong>{t.name}</strong>
-              <button class="link small" onClick={() => setEditing(isEditing ? null : t.id)}>{isEditing ? 'done' : 'edit'}</button>
-            </div>
-            {groups.filter((g) => g.items.length).map((g) => (
-              <div key={g.label}>
-                <h3>{g.label}</h3>
-                <ul>
-                  {g.items.map((p) => (
-                    <li key={p.id} class="prow">
-                      <span class="sr-only">{patternText(p, t.good)}</span>
-                      {p.kind === 'trigger' ? (
-                        <span class="prow-text" aria-hidden="true">
-                          {lc(p.trigger)}
-                          <svg class="parrow" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15 M13 6l6 6-6 6" /></svg>
-                          {lc(p.symptom)}
-                          {p.severity && <span class="badge">{severityLabel(p.severity, t.good)}</span>}
-                        </span>
-                      ) : (
-                        <span class="prow-text" aria-hidden="true">
-                          {lc(p.tried)} for {lc(p.symptom)}
-                          <span class={`badge ${p.effect === 'worse' || p.effect === 'none' ? 'badge-dark' : 'badge-sage'}`}>{effectPattern(p.effect)}</span>
-                        </span>
-                      )}
-                      <Evidence data={data} p={p} onShow={onShow} />
-                      {isEditing && <button class="x" aria-label={`Remove ${patternText(p, t.good)}`} onClick={() => remove(p.id)}>×</button>}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </article>
-        )
+        ])
       })}
       <button class="tile add add-wide" onClick={() => onAdd()}>
         <span class="tile-icon"><Plus size={26} /></span>

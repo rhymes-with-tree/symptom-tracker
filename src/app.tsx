@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import {
-  EFFECTS, SEVERITIES, effectLabel, severityLabel, effectPattern, evidence, hasExamples, isSensory, newId, STARTERS, vocabulary, withoutExamples,
+  EFFECTS, SEVERITIES, effectLabel, severityLabel, effectPattern, evidence, hasExamples, newId, STARTERS, vocabulary, withoutExamples,
   type Data, type Effect, type Entry, type Pattern, type Severity, type Tracker,
 } from './model'
 import { exportFile, importFile, load, save } from './store'
@@ -388,11 +388,7 @@ function PatternsScreen({ data, update, onBack, onAdd, onShow }: {
   const [editing, setEditing] = useState<string | null>(null)
   const remove = (id: string) => update({ ...data, patterns: data.patterns.filter((p) => p.id !== id) })
   const trackerOf = (p: Pattern) => data.trackers.find((t) => t.id === p.trackerId)
-  // Sensory icks and joys are gathered together at the top, whatever category they were noted under.
-  const sensory = (p: Pattern) => p.kind === 'trigger' && (p.trackerId === 'sensory' || isSensory(p.trigger))
-  const icks = data.patterns.filter((p) => sensory(p) && !trackerOf(p)?.good)
-  const joys = data.patterns.filter((p) => sensory(p) && trackerOf(p)?.good)
-  const rest = data.patterns.filter((p) => !sensory(p))
+  const rest = data.patterns
   const withPatterns = data.trackers.filter((t) => rest.some((p) => p.trackerId === t.id))
 
   const row = (p: Pattern, isEditing: boolean, showCategory = false) => {
@@ -442,8 +438,6 @@ function PatternsScreen({ data, update, onBack, onAdd, onShow }: {
   return (
     <main class="app">
       <Header title="Patterns" onBack={onBack} />
-      {(icks.length > 0 || joys.length > 0) &&
-        card('__sensory', 'ear', 'Sensory', [{ label: 'Icks', items: icks }, { label: 'Joys', items: joys }], true)}
       {withPatterns.map((t) => {
         const mine = rest.filter((p) => p.trackerId === t.id)
         return card(t.id, t.icon, t.name, [

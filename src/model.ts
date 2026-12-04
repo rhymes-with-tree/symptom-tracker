@@ -125,16 +125,6 @@ export function withoutExamples(d: Data): Data {
   return { ...d, trackers, introDone: true }
 }
 
-const SENSORY_WORDS = ['noise', 'sound', 'loud', 'music', 'light', 'bright', 'smell', 'scent', 'fabric', 'texture',
-  'touch', 'touched', 'taste', 'food', 'clothes', 'tag', 'crowd', 'quiet', 'soft', 'warm', 'cold', 'hot']
-
-/** Whether a trigger or context sounds sensory: a sensory starter chip, or a word like noise, light or texture. */
-export function isSensory(name: string) {
-  const n = norm(name)
-  const starters = [...STARTERS.sensory.triggers, 'Music', 'Soft Fabric', 'Quiet'].map(norm)
-  return starters.includes(n) || n.split(/\W+/).some((w) => SENSORY_WORDS.includes(w))
-}
-
 const norm = (s: string) => s.trim().toLowerCase()
 
 /** Names used before for this tracker, most frequent first. */

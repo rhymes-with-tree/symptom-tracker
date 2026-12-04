@@ -86,16 +86,6 @@ describe('examples', () => {
   })
 })
 
-describe('sensory', () => {
-  it('recognises sensory triggers and joys', async () => {
-    const { isSensory } = await import('./model')
-    expect(isSensory('Scratchy Fabric')).toBe(true)
-    expect(isSensory('loud music next door')).toBe(true)
-    expect(isSensory('Soft Fabric')).toBe(true)
-    expect(isSensory('Skipped Meal')).toBe(false)
-  })
-})
-
 describe('upgrading saved categories', () => {
   const old = (extra: Partial<Data> = {}): Data => ({
     version: 1, entries: [], patterns: [], introDone: true,

@@ -48,7 +48,8 @@ export function App() {
     case 'log': {
       return (
         <LogScreen key={screen.entry.id} data={data} initial={screen.entry} isNew={screen.isNew}
-          onSave={saveEntry} onDelete={deleteEntry} onBack={home} />
+          onSave={saveEntry} onDelete={deleteEntry} onBack={home}
+          onAddTracker={(t) => update({ ...data, trackers: [...data.trackers, t] })} />
       )
     }
     case 'events':
@@ -196,11 +197,20 @@ function Adder({ label, onAdd }: { label: string; onAdd: (name: string) => void 
   )
 }
 
-function LogScreen({ data, initial, isNew, onSave, onDelete, onBack }: {
+function LogScreen({ data, initial, isNew, onSave, onDelete, onBack, onAddTracker }: {
   data: Data; initial: Entry; isNew: boolean
-  onSave: (e: Entry) => void; onDelete: (id: string) => void; onBack: () => void
+  onSave: (e: Entry) => void; onDelete: (id: string) => void; onBack: () => void; onAddTracker: (t: Tracker) => void
 }) {
   const [e, setE] = useState(initial)
+  const [newCat, setNewCat] = useState<{ name: string; good: boolean } | null>(null)
+  const addCategory = (ev: Event) => {
+    ev.preventDefault()
+    if (!newCat?.name.trim()) return
+    const t: Tracker = { id: newId(), name: newCat.name.trim(), icon: newCat.good ? 'sun' : 'heart', ...(newCat.good ? { good: true } : {}) }
+    onAddTracker(t)
+    setE({ ...e, trackerId: t.id })
+    setNewCat(null)
+  }
   const good = !!data.trackers.find((t) => t.id === e.trackerId)?.good
   const vocab = useMemo(() => vocabulary(data, e.trackerId), [data, e.trackerId])
   const has = (list: string[], n: string) => list.some((x) => x.toLowerCase() === n.toLowerCase())
@@ -264,10 +274,28 @@ function LogScreen({ data, initial, isNew, onSave, onDelete, onBack }: {
           <button class="link" onClick={onBack}>‹ Back</button>
         </div>
         <div class="title-select">
-          <select aria-label="What's happening" value={e.trackerId} onChange={(ev) => setE({ ...e, trackerId: ev.currentTarget.value })}>
+          <select aria-label="What's happening" value={e.trackerId} onChange={(ev) => {
+            const v = ev.currentTarget.value
+            if (v === '__new') { ev.currentTarget.value = e.trackerId; setNewCat({ name: '', good: false }) }
+            else setE({ ...e, trackerId: v })
+          }}>
             {data.trackers.map((t) => <option value={t.id}>{t.name}</option>)}
+            <option value="__new">+ New category…</option>
           </select>
         </div>
+        {newCat && (
+          <form class="newcat" onSubmit={addCategory}>
+            <div class="row">
+              <button type="button" class="chip" aria-pressed={!newCat.good} onClick={() => setNewCat({ ...newCat, good: false })}>Symptom</button>
+              <button type="button" class="chip" aria-pressed={newCat.good} onClick={() => setNewCat({ ...newCat, good: true })}>Something good</button>
+            </div>
+            <div class="adder">
+              <input aria-label="New category name" value={newCat.name} onInput={(ev) => setNewCat({ ...newCat, name: ev.currentTarget.value })} autoFocus />
+              <button class="primary" type="submit" disabled={!newCat.name.trim()}>Add</button>
+              <button class="secondary plain" type="button" onClick={() => setNewCat(null)}>Cancel</button>
+            </div>
+          </form>
+        )}
       </header>
 
       {good ? <>{triggersSection}{symptomsSection}</> : <>{symptomsSection}{triggersSection}</>}

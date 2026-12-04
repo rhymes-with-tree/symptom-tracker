@@ -120,3 +120,4 @@ textarea { width: 100%; padding: 10px; }
 .title-select select { font-size: 26px; font-weight: 700; color: var(--ink); padding: 0 26px 0 0; min-height: 40px;
   background-position: right 10px center, right 4px center; background-size: 6px 6px; }
 .intro { background: var(--soft); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.newcat { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }

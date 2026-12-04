@@ -86,7 +86,25 @@ export function vocabulary(data: Data, trackerId: string) {
     triggers: count(es.flatMap((e) => e.triggers)),
     symptoms: count(es.flatMap((e) => e.symptoms.map((s) => s.name))),
     tried: count(es.flatMap((e) => e.tried.map((t) => t.name))),
+    helped: helpedBefore(es),
   }
+}
+
+const HELPED: Effect[] = ['lot', 'some', 'little']
+
+/** Everything that has helped before (a little or more), best first, then most often. */
+function helpedBefore(es: Entry[]) {
+  const m = new Map<string, { name: string; best: number; n: number }>()
+  for (const t of es.flatMap((e) => e.tried)) {
+    const rank = HELPED.indexOf(t.effect)
+    if (rank < 0) continue
+    const k = norm(t.name)
+    const cur = m.get(k) ?? { name: t.name, best: rank, n: 0 }
+    cur.best = Math.min(cur.best, rank)
+    cur.n++
+    m.set(k, cur)
+  }
+  return [...m.values()].sort((a, b) => a.best - b.best || b.n - a.n).map((x) => x.name)
 }
 
 /** Basic shape check for imported backups. */

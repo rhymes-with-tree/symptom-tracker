@@ -32,3 +32,15 @@ describe('saved data', () => {
     expect(upgrade(old as Data).patterns).toEqual([])
   })
 })
+
+describe('what did you try suggestions', () => {
+  it('lists everything that helped before for this tracker, best first, and leaves out what never helped', () => {
+    const d = data([
+      entry({ tried: [{ name: 'Rest', effect: 'little' }, { name: 'Coffee', effect: 'worse' }, { name: 'Ice', effect: 'none' }] }),
+      entry({ tried: [{ name: 'Compression Gloves', effect: 'lot' }, { name: 'rest', effect: 'little' }] }),
+      entry({ tried: [{ name: 'Heat', effect: 'some' }, { name: 'Ice', effect: 'little' }] }),
+      entry({ trackerId: 'migraine', tried: [{ name: 'Dark room', effect: 'lot' }] }),
+    ])
+    expect(vocabulary(d, 'arthritis').helped).toEqual(['Compression Gloves', 'Heat', 'Rest', 'Ice'])
+  })
+})

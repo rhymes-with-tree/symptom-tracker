@@ -230,7 +230,7 @@ function LogScreen({ data, title, initial, isNew, onSave, onDelete, onBack }: {
   )
 
   return (
-    <main class="app">
+    <main class="app log">
       <Header title={title} onBack={onBack} />
 
       {symptomsSection}
@@ -249,7 +249,7 @@ function LogScreen({ data, title, initial, isNew, onSave, onDelete, onBack }: {
           </div>
         ))}
         <div class="chips">
-          {vocab.tried.filter((s) => !has(triedNames, s)).slice(0, 8).map((s) => (
+          {vocab.helped.filter((s) => !has(triedNames, s)).map((s) => (
             <button key={s} class="chip ghost" onClick={() => addTried(s)}>+ {s}</button>
           ))}
           <Adder label="Add something you tried" onAdd={addTried} />
@@ -258,7 +258,7 @@ function LogScreen({ data, title, initial, isNew, onSave, onDelete, onBack }: {
 
       <div class="row bottom">
         <button class="primary" onClick={() => onSave(e)}>Save</button>
-        {!isNew && <button class="secondary" onClick={() => onDelete(e.id)}>Delete</button>}
+        {!isNew && <button class="secondary plain" onClick={() => onDelete(e.id)}>Delete</button>}
       </div>
     </main>
   )

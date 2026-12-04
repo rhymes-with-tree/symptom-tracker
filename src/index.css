@@ -95,3 +95,8 @@ textarea { width: 100%; padding: 10px; }
 .chip.trigger { display: flex; align-items: center; gap: 6px; background: transparent; border-color: var(--soft); color: var(--ink2); }
 .chip.trigger[aria-pressed='true'] { background: var(--soft); border-color: var(--soft); color: var(--ink); font-weight: 400; }
 .chip.trigger svg { color: var(--brand-ink); }
+/* Log pages: the home tiles' grey-green as the page, with room between sections. */
+.app.log { gap: 28px; }
+.app.log .header { margin-bottom: -12px; }
+body:has(.app.log) { background: var(--card); }
+.secondary.plain { background: transparent; }

@@ -1,6 +1,6 @@
 :root {
-  --bg: #f6f6f7; --card: #e8ecea; --panel: #dce1df; --nav: #555950; --on-nav: #fff;
-  --ink: #1b1d22; --ink2: #33363c; --muted: #5c6068; --brand: #7b926a; --brand-ink: #4d6340; --soft: #dde5db; --on-brand: #fff;
+  --bg: #f6f6f7; --card: #e8eceb; --panel: #dce1df; --nav: #555950; --on-nav: #fff;
+  --ink: #272b36; --ink2: #33363c; --muted: #555950; --brand: #7b926a; --brand-ink: #4d6340; --soft: #dde2db; --on-brand: #fff;
   --line: #d5d8dc; --field: #fff;
   color-scheme: light;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -95,8 +95,7 @@ textarea { width: 100%; padding: 10px; }
 .chip.trigger { display: flex; align-items: center; gap: 6px; background: transparent; border-color: var(--soft); color: var(--ink2); }
 .chip.trigger[aria-pressed='true'] { background: var(--soft); border-color: var(--soft); color: var(--ink); font-weight: 400; }
 .chip.trigger svg { color: var(--brand-ink); }
-/* Log pages: the home tiles' grey-green as the page, with room between sections. */
+/* Log pages: room between sections. */
 .app.log { gap: 28px; }
 .app.log .header { margin-bottom: -12px; }
-body:has(.app.log) { background: var(--card); }
-.secondary.plain { background: transparent; }
+.secondary.plain { background: transparent; font-weight: 400; }

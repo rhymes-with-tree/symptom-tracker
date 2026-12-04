@@ -23,4 +23,6 @@ npm test        # unit tests (pattern logic)
 npm run build   # production build in dist/
 ```
 
+The app is published to https://rhymes-with-tree.github.io/symptom-tracker/ by `.github/workflows/deploy.yml` on every push to main.
+
 Built with Vite, TypeScript and Preact. `public/sw.js` keeps the last loaded copy available offline, and `public/manifest.webmanifest` lets it be added to a phone's home screen.

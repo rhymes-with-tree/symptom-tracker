@@ -1,6 +1,6 @@
 # Symptom Tracker
 
-A small, private, phone-first web app for tracking symptoms and triggers of any kind: a migraine, an arthritis flare, feeling overwhelmed, or "not sure yet".
+A small, private, phone-first web app for tracking symptoms and triggers of any kind: a migraine, feeling overwhelmed, or "not sure yet", plus anything you add.
 
 For each event you log:
 

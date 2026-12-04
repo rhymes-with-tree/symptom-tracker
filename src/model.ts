@@ -62,8 +62,6 @@ export const defaultData = (): Data => ({
   trackers: [
     { id: 'migraine', name: 'Migraine', icon: 'bolt' },
     { id: 'overwhelmed', name: 'Overwhelmed', icon: 'waves' },
-    { id: 'arthritis', name: 'Arthritis Flare', icon: 'joint' },
-    { id: 'ocd', name: 'OCD', icon: 'loop' },
     { id: 'unsure', name: 'Not Sure Yet', icon: 'question' },
   ],
   entries: exampleEntries(),

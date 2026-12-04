@@ -1,0 +1,32 @@
+export const ICONS: Record<string, string> = {
+  bolt: 'M13 2L4 14h7l-1 8 9-12h-7l1-8z',
+  waves: 'M3 8c2-2 4-2 6 0s4 2 6 0 4-2 6 0 M3 13c2-2 4-2 6 0s4 2 6 0 4-2 6 0',
+  joint: 'M7 4a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z M9 8.5l6.5 7 M17 15a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
+  loop: 'M4 10V8a3 3 0 0 1 3-3h12 M16 2l3 3-3 3 M20 14v2a3 3 0 0 1-3 3H5 M8 22l-3-3 3-3',
+  question: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14 M12 17.5v.01',
+  heart: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z',
+  moon: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z',
+  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M12 2v2 M12 20v2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M2 12h2 M20 12h2 M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4',
+  cloud: 'M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z',
+  pill: 'M10.5 3.5a5 5 0 0 1 7 7l-7 7a5 5 0 0 1-7-7z M7 7l7 7',
+  leaf: 'M5 19C5 10 10 5 20 4c0 10-5 15-14 15z M5 19l7-7',
+  ear: 'M7 9a5 5 0 1 1 10 0c0 3-3 4-3 7a3 3 0 0 1-6 0 M10 9a2 2 0 1 1 4 0',
+  stomach: 'M9 3v4c0 2-4 3-4 8a6 6 0 0 0 12 0c0-3-2-4-4-4s-2-2-2-4V3',
+  hand: 'M8 13V5.5a1.5 1.5 0 0 1 3 0V11 M11 10V4.5a1.5 1.5 0 0 1 3 0V11 M14 10.5V6a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7c-2 0-3.5-.8-5-2.5L3 15.5a1.5 1.5 0 0 1 2.3-2L8 16',
+}
+export const ICON_NAMES = Object.keys(ICONS)
+
+export function Icon({ name, size = 24, stroke = 1.75 }: { name: string; size?: number; stroke?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" fill="none" stroke="currentColor"
+      stroke-width={stroke} stroke-linecap="round" stroke-linejoin="round">
+      <path d={ICONS[name] ?? ICONS.question} />
+    </svg>
+  )
+}
+
+export const Plus = ({ size = 20 }: { size?: number }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+)

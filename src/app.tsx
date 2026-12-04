@@ -233,7 +233,7 @@ function LogScreen({ data, initial, isNew, onSave, onDelete, onBack }: {
       <section>
         <div class="section-head">
           <h2>{good ? 'What did it lead to?' : 'Symptoms'}</h2>
-          {!good && <span class="hint">If possible, compare to other times YOU have had THIS symptom</span>}
+          {!good && e.symptoms.length > 0 && <span class="hint">If possible, compare to other times YOU have had THIS symptom</span>}
         </div>
         {e.symptoms.map((s, i) => {
           const last = lastSeverity(s.name)

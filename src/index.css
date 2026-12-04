@@ -113,3 +113,6 @@ textarea { width: 100%; padding: 10px; }
 .badge-dark { background: var(--nav); color: var(--on-nav); }
 .add-wide { min-height: 64px; flex-direction: row; gap: 10px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.count { font-size: 13px; color: var(--muted); font-style: italic; white-space: nowrap; }
+.count.link { min-height: 40px; padding: 0 2px; text-decoration: underline; font-weight: 400; font-style: normal; color: #343730; }
+.filter { display: flex; align-items: center; gap: 2px; background: var(--soft); border-radius: 10px; padding-left: 12px; font-size: 15px; }

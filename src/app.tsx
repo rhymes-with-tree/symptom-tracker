@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import {
-  EFFECTS, SEVERITIES, effectLabel, effectPattern, newId, vocabulary,
+  EFFECTS, SEVERITIES, effectLabel, effectPattern, evidence, newId, vocabulary,
   type Data, type Effect, type Entry, type Pattern, type Severity, type Tracker,
 } from './model'
 import { exportFile, importFile, load, save } from './store'
@@ -9,7 +9,7 @@ import { ICON_NAMES, Icon, Plus } from './icons'
 type Screen =
   | { name: 'home' }
   | { name: 'log'; entry: Entry; isNew: boolean }
-  | { name: 'events' }
+  | { name: 'events'; only?: { ids: string[]; label: string } }
   | { name: 'patterns' }
   | { name: 'addTracker' }
   | { name: 'backup' }
@@ -53,9 +53,11 @@ export function App() {
       )
     }
     case 'events':
-      return <Events data={data} onEdit={editLog} onNotice={(entry) => setScreen({ name: 'notice', entry })} onBack={home} />
+      return <Events data={data} only={screen.only} onEdit={editLog} onNotice={(entry) => setScreen({ name: 'notice', entry })}
+        onClear={() => setScreen({ name: 'events' })} onBack={screen.only ? () => setScreen({ name: 'patterns' }) : home} />
     case 'patterns':
-      return <PatternsScreen data={data} update={update} onBack={home} onAdd={(trackerId) => setScreen({ name: 'addPattern', trackerId })} />
+      return <PatternsScreen data={data} update={update} onBack={home} onAdd={(trackerId) => setScreen({ name: 'addPattern', trackerId })}
+        onShow={(ids, label) => setScreen({ name: 'events', only: { ids, label } })} />
     case 'notice':
       return (
         <NoticePattern entry={screen.entry} title={tracker(screen.entry.trackerId)?.name ?? 'Pattern'}
@@ -280,13 +282,20 @@ function LogScreen({ data, title, initial, isNew, onSave, onDelete, onBack }: {
   )
 }
 
-function Events({ data, onEdit, onNotice, onBack }: {
-  data: Data; onEdit: (e: Entry) => void; onNotice: (e: Entry) => void; onBack: () => void
+function Events({ data, only, onEdit, onNotice, onClear, onBack }: {
+  data: Data; only?: { ids: string[]; label: string }; onEdit: (e: Entry) => void; onNotice: (e: Entry) => void
+  onClear: () => void; onBack: () => void
 }) {
+  const shown = only ? data.entries.filter((e) => only.ids.includes(e.id)) : data.entries
   return (
     <main class="app">
       <Header title="Events" onBack={onBack} />
-      {data.entries.map((e) => {
+      {only && (
+        <div class="chips">
+          <span class="filter">{only.label}<button class="x" aria-label="Show all events" onClick={onClear}>×</button></span>
+        </div>
+      )}
+      {shown.map((e) => {
         const t = data.trackers.find((x) => x.id === e.trackerId)
         return (
           <article class="event" key={e.id}>
@@ -319,10 +328,11 @@ const Arrow = () => <span class="arrow" aria-hidden="true">↓</span>
 const patternText = (p: Pattern) =>
   p.kind === 'trigger'
     ? `${lc(p.trigger)} → ${lc(p.symptom)}${p.severity ? ` (${p.severity})` : ''}`
-    : `${lc(p.symptom)}: ${lc(p.tried)} ${effectPattern(p.effect)}`
+    : `${lc(p.tried)} for ${lc(p.symptom)} ${effectPattern(p.effect)}`
 
-function PatternsScreen({ data, update, onBack, onAdd }: {
+function PatternsScreen({ data, update, onBack, onAdd, onShow }: {
   data: Data; update: (d: Data) => void; onBack: () => void; onAdd: (trackerId?: string) => void
+  onShow: (ids: string[], label: string) => void
 }) {
   const [editing, setEditing] = useState<string | null>(null)
   const withPatterns = data.trackers.filter((t) => data.patterns.some((p) => p.trackerId === t.id))
@@ -360,10 +370,11 @@ function PatternsScreen({ data, update, onBack, onAdd }: {
                         </span>
                       ) : (
                         <span class="prow-text" aria-hidden="true">
-                          {lc(p.symptom)}: {lc(p.tried)}
+                          {lc(p.tried)} for {lc(p.symptom)}
                           <span class={`badge ${p.effect === 'worse' || p.effect === 'none' ? 'badge-dark' : 'badge-sage'}`}>{effectPattern(p.effect)}</span>
                         </span>
                       )}
+                      <Evidence data={data} p={p} onShow={onShow} />
                       {isEditing && <button class="x" aria-label={`Remove ${patternText(p)}`} onClick={() => remove(p.id)}>×</button>}
                     </li>
                   ))}
@@ -378,6 +389,15 @@ function PatternsScreen({ data, update, onBack, onAdd }: {
         <span>add</span>
       </button>
     </main>
+  )
+}
+
+function Evidence({ data, p, onShow }: { data: Data; p: Pattern; onShow: (ids: string[], label: string) => void }) {
+  const es = evidence(data, p)
+  if (es.length === 0) return <span class="count">added by you</span>
+  const n = `${es.length} event${es.length === 1 ? '' : 's'}`
+  return (
+    <button class="count link" aria-label={`${n} for ${patternText(p)}`} onClick={() => onShow(es.map((e) => e.id), patternText(p))}>{n}</button>
   )
 }
 

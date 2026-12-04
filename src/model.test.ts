@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultData, effectLabel, effectPattern, isData, upgrade, vocabulary, type Data, type Entry } from './model'
+import { defaultData, effectLabel, effectPattern, evidence, isData, upgrade, vocabulary, type Data, type Entry } from './model'
 
 const entry = (p: Partial<Entry>): Entry => ({
   id: Math.random().toString(), trackerId: 'arthritis', at: '2026-09-24T10:00:00Z', triggers: [], symptoms: [], tried: [], ...p,
@@ -17,7 +17,7 @@ describe('effect wording', () => {
   it('uses the mockup wording for events and present tense for patterns', () => {
     expect(effectLabel('some')).toBe('helped some')
     expect(effectLabel('none')).toBe('no effect')
-    expect(effectPattern('some')).toBe('help some')
+    expect(effectPattern('some')).toBe('helps some')
   })
 })
 
@@ -42,5 +42,20 @@ describe('what did you try suggestions', () => {
       entry({ trackerId: 'migraine', tried: [{ name: 'Dark room', effect: 'lot' }] }),
     ])
     expect(vocabulary(d, 'arthritis').helped).toEqual(['Compression Gloves', 'Heat', 'Rest', 'Ice'])
+  })
+})
+
+describe('evidence', () => {
+  const d = data([
+    entry({ id: 'a', triggers: ['Cold Weather'], symptoms: [{ name: 'Stiff Hands', severity: 'mild' }], tried: [{ name: 'Gloves', effect: 'some' }] }),
+    entry({ id: 'b', triggers: ['cold weather'], symptoms: [{ name: 'Clumsiness', severity: 'mild' }] }),
+    entry({ id: 'c', trackerId: 'migraine', triggers: ['Cold Weather'], symptoms: [{ name: 'Stiff Hands', severity: 'mild' }] }),
+  ])
+  it('finds events of that type with the trigger and the symptom', () => {
+    expect(evidence(d, { id: '', trackerId: 'arthritis', kind: 'trigger', trigger: 'cold weather', symptom: 'stiff hands' }).map((e) => e.id)).toEqual(['a'])
+  })
+  it('finds events where the thing was tried for that symptom, and none for a pattern added by hand', () => {
+    expect(evidence(d, { id: '', trackerId: 'arthritis', kind: 'support', symptom: 'Stiff Hands', tried: 'Gloves', effect: 'some' })).toHaveLength(1)
+    expect(evidence(d, { id: '', trackerId: 'arthritis', kind: 'support', symptom: 'Stiff Hands', tried: 'Heat', effect: 'lot' })).toHaveLength(0)
   })
 })

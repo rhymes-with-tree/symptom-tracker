@@ -3,11 +3,11 @@ export type Effect = 'worse' | 'none' | 'little' | 'some' | 'lot'
 
 export const SEVERITIES: Severity[] = ['mild', 'moderate', 'severe']
 export const EFFECTS: { value: Effect; label: string; pattern: string }[] = [
-  { value: 'worse', label: 'made it worse', pattern: 'make it worse' },
-  { value: 'none', label: 'no effect', pattern: 'have no effect' },
-  { value: 'little', label: 'helped a little', pattern: 'help a little' },
-  { value: 'some', label: 'helped some', pattern: 'help some' },
-  { value: 'lot', label: 'helped a lot', pattern: 'help a lot' },
+  { value: 'worse', label: 'made it worse', pattern: 'makes it worse' },
+  { value: 'none', label: 'no effect', pattern: 'has no effect' },
+  { value: 'little', label: 'helped a little', pattern: 'helps a little' },
+  { value: 'some', label: 'helped some', pattern: 'helps some' },
+  { value: 'lot', label: 'helped a lot', pattern: 'helps a lot' },
 ]
 export const effectLabel = (e: Effect) => EFFECTS.find((x) => x.value === e)!.label
 /** Present-tense wording for a noted pattern: "compression gloves help some". */
@@ -105,6 +105,16 @@ function helpedBefore(es: Entry[]) {
     m.set(k, cur)
   }
   return [...m.values()].sort((a, b) => a.best - b.best || b.n - a.n).map((x) => x.name)
+}
+
+/** Events of the pattern's type that back it up: trigger and symptom together, or the thing tried for that symptom. */
+export function evidence(data: Data, p: Pattern): Entry[] {
+  const hasSym = (e: Entry) => e.symptoms.some((s) => norm(s.name) === norm(p.symptom))
+  return data.entries.filter((e) =>
+    e.trackerId === p.trackerId && hasSym(e) &&
+    (p.kind === 'trigger'
+      ? e.triggers.some((t) => norm(t) === norm(p.trigger))
+      : e.tried.some((t) => norm(t.name) === norm(p.tried))))
 }
 
 /** Basic shape check for imported backups. */

@@ -190,10 +190,9 @@ function LogScreen({ data, title, initial, isNew, onSave, onDelete, onBack }: {
     return prev?.symptoms.find((s) => s.name.toLowerCase() === name.toLowerCase())?.severity
   }
 
-  return (
-    <main class="app">
-      <Header title={title} onBack={onBack} />
-
+  // "Not Sure Yet" goes straight to symptoms.
+  const unsure = e.trackerId === 'unsure'
+  const triggersSection = (
       <section>
         <h2>What led up to it?</h2>
         <div class="chips">
@@ -203,8 +202,9 @@ function LogScreen({ data, title, initial, isNew, onSave, onDelete, onBack }: {
           <Adder label="Add something that led up to it" onAdd={(t) => !has(e.triggers, t) && setE({ ...e, triggers: [...e.triggers, t] })} />
         </div>
       </section>
-
-      <section class="boxed">
+  )
+  const symptomsSection = (
+      <section>
         <div class="section-head">
           <h2>Symptoms</h2>
           <span class="hint">If possible, compare to other times YOU have had THIS symptom</span>
@@ -229,6 +229,13 @@ function LogScreen({ data, title, initial, isNew, onSave, onDelete, onBack }: {
           <Adder label="Add a symptom" onAdd={addSymptom} />
         </div>
       </section>
+  )
+
+  return (
+    <main class="app">
+      <Header title={title} onBack={onBack} />
+
+      {unsure ? <>{symptomsSection}{triggersSection}</> : <>{triggersSection}{symptomsSection}</>}
 
       <section>
         <h2>What did you try?</h2>
@@ -384,7 +391,7 @@ function NoticePattern({ entry, title, onSave, onBack }: {
           <Pick label="Symptom" options={symptoms} value={symptom} onPick={pickSymptom} />
           <section>
             <label class="h2" for="sev">Severity</label>
-            <select id="sev" value={severity} onChange={(ev) => setSeverity(ev.currentTarget.value as Severity)}>
+            <select id="sev" class="field-select" value={severity} onChange={(ev) => setSeverity(ev.currentTarget.value as Severity)}>
               {SEVERITIES.map((v) => <option value={v}>{v}</option>)}
             </select>
           </section>
@@ -395,7 +402,7 @@ function NoticePattern({ entry, title, onSave, onBack }: {
           <Pick label="What did you try?" options={entry.tried.map((t) => t.name)} value={tried} onPick={pickTried} />
           <section>
             <label class="h2" for="eff">How much does it help?</label>
-            <select id="eff" value={effect} onChange={(ev) => setEffect(ev.currentTarget.value as Effect)}>
+            <select id="eff" class="field-select" value={effect} onChange={(ev) => setEffect(ev.currentTarget.value as Effect)}>
               {EFFECTS.map((v) => <option value={v.value}>{v.pattern}</option>)}
             </select>
           </section>

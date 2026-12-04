@@ -84,3 +84,7 @@ textarea { width: 100%; padding: 10px; }
 .event-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 19px; }
 .event-head .muted { font-size: 15px; }
 .arrow { color: var(--brand); font-weight: 700; }
+.notice { align-self: flex-end; margin-top: 4px; }
+.pattern { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.preview { font-size: 18px; min-height: 26px; }
+.chip:disabled { opacity: .4; cursor: default; }

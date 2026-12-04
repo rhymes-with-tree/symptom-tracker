@@ -71,3 +71,30 @@ describe('examples', () => {
     expect(cleared.introDone).toBe(true)
   })
 })
+
+describe('upgrading saved categories', () => {
+  const old = (extra: Partial<Data> = {}): Data => ({
+    version: 1, entries: [], patterns: [],
+    trackers: [
+      { id: 'migraine', name: 'Migraine', icon: 'bolt' },
+      { id: 'arthritis', name: 'Arthritis Flare', icon: 'joint' },
+      { id: 'ocd', name: 'OCD', icon: 'loop' },
+    ],
+    ...extra,
+  })
+  it('drops unused Arthritis Flare and OCD and adds Something Good once', () => {
+    const d = upgrade(old())
+    expect(d.trackers.map((t) => t.id)).toEqual(['migraine', 'good'])
+    const removed = { ...d, trackers: d.trackers.filter((t) => t.id !== 'good') }
+    expect(upgrade(removed).trackers.map((t) => t.id)).toEqual(['migraine'])
+  })
+  it('keeps a retired category that has events', () => {
+    const d = upgrade(old({ entries: [entry({ trackerId: 'ocd' })] }))
+    expect(d.trackers.map((t) => t.id)).toContain('ocd')
+  })
+  it('words good things as a little, some, a lot', async () => {
+    const { severityLabel } = await import('./model')
+    expect(severityLabel('severe', true)).toBe('a lot')
+    expect(severityLabel('severe')).toBe('severe')
+  })
+})

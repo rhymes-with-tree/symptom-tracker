@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import {
-  EFFECTS, SEVERITIES, effectLabel, effectPattern, evidence, hasExamples, newId, vocabulary, withoutExamples,
+  EFFECTS, SEVERITIES, effectLabel, severityLabel, effectPattern, evidence, hasExamples, newId, vocabulary, withoutExamples,
   type Data, type Effect, type Entry, type Pattern, type Severity, type Tracker,
 } from './model'
 import { exportFile, importFile, load, save } from './store'
@@ -59,7 +59,7 @@ export function App() {
         onShow={(ids, label) => setScreen({ name: 'events', only: { ids, label } })} />
     case 'notice':
       return (
-        <NoticePattern entry={screen.entry} title={tracker(screen.entry.trackerId)?.name ?? 'Pattern'}
+        <NoticePattern entry={screen.entry} title={tracker(screen.entry.trackerId)?.name ?? 'Pattern'} good={tracker(screen.entry.trackerId)?.good}
           onBack={() => setScreen({ name: 'events' })}
           onSave={(p) => { update({ ...data, patterns: [...data.patterns, p] }); setScreen({ name: 'patterns' }) }} />
       )
@@ -74,7 +74,7 @@ export function App() {
         tried: [...new Set([...v.helped, ...v.tried])].map((name) => ({ name, effect: 'some' as Effect })),
       }
       return (
-        <NoticePattern entry={known} title={t.name} free onBack={back}
+        <NoticePattern entry={known} title={t.name} good={t.good} free onBack={back}
           onSave={(p) => { update({ ...data, patterns: [...data.patterns, p] }); back() }} />
       )
     }
@@ -201,6 +201,7 @@ function LogScreen({ data, initial, isNew, onSave, onDelete, onBack }: {
   onSave: (e: Entry) => void; onDelete: (id: string) => void; onBack: () => void
 }) {
   const [e, setE] = useState(initial)
+  const good = !!data.trackers.find((t) => t.id === e.trackerId)?.good
   const vocab = useMemo(() => vocabulary(data, e.trackerId), [data, e.trackerId])
   const has = (list: string[], n: string) => list.some((x) => x.toLowerCase() === n.toLowerCase())
 
@@ -219,29 +220,29 @@ function LogScreen({ data, initial, isNew, onSave, onDelete, onBack }: {
 
   const triggersSection = (
       <section>
-        <h2>What led up to it?</h2>
+        <h2>{good ? 'Context' : 'What led up to it?'}</h2>
         <div class="chips">
           {triggerOptions.map((t) => (
             <button key={t} class="chip trigger" aria-pressed={has(e.triggers, t)} onClick={() => toggleTrigger(t)}>{has(e.triggers, t) && <Check />}{t}</button>
           ))}
-          <Adder label="Add something that led up to it" onAdd={(t) => !has(e.triggers, t) && setE({ ...e, triggers: [...e.triggers, t] })} />
+          <Adder label={good ? 'Add context' : 'Add something that led up to it'} onAdd={(t) => !has(e.triggers, t) && setE({ ...e, triggers: [...e.triggers, t] })} />
         </div>
       </section>
   )
   const symptomsSection = (
       <section>
         <div class="section-head">
-          <h2>Symptoms</h2>
-          <span class="hint">If possible, compare to other times YOU have had THIS symptom</span>
+          <h2>{good ? 'What did it lead to?' : 'Symptoms'}</h2>
+          {!good && <span class="hint">If possible, compare to other times YOU have had THIS symptom</span>}
         </div>
         {e.symptoms.map((s, i) => {
           const last = lastSeverity(s.name)
           return (
             <div class="item" key={s.name}>
-              <span class="item-name">{s.name}{last && <span class="hint"> last time: {last}</span>}</span>
-              <select aria-label={`How bad was ${s.name}`} value={s.severity}
+              <span class="item-name">{s.name}{last && <span class="hint"> last time: {severityLabel(last, good)}</span>}</span>
+              <select aria-label={good ? `How much ${s.name}` : `How bad was ${s.name}`} value={s.severity}
                 onChange={(ev) => setE({ ...e, symptoms: e.symptoms.map((x, j) => j === i ? { ...x, severity: ev.currentTarget.value as Severity } : x) })}>
-                {SEVERITIES.map((v) => <option value={v}>{v}</option>)}
+                {SEVERITIES.map((v) => <option value={v}>{severityLabel(v, good)}</option>)}
               </select>
               <button class="x" aria-label={`Remove ${s.name}`} onClick={() => setE({ ...e, symptoms: e.symptoms.filter((_, j) => j !== i) })}>×</button>
             </div>
@@ -251,7 +252,7 @@ function LogScreen({ data, initial, isNew, onSave, onDelete, onBack }: {
           {vocab.symptoms.filter((s) => !has(symptomNames, s)).slice(0, 8).map((s) => (
             <button key={s} class="chip ghost" onClick={() => addSymptom(s)}>+ {s}</button>
           ))}
-          <Adder label="Add a symptom" onAdd={addSymptom} />
+          <Adder label={good ? 'Add what it led to' : 'Add a symptom'} onAdd={addSymptom} />
         </div>
       </section>
   )
@@ -269,10 +270,9 @@ function LogScreen({ data, initial, isNew, onSave, onDelete, onBack }: {
         </div>
       </header>
 
-      {symptomsSection}
-      {triggersSection}
+      {good ? <>{triggersSection}{symptomsSection}</> : <>{symptomsSection}{triggersSection}</>}
 
-      <section>
+      {!good && <section>
         <h2>What did you try?</h2>
         {e.tried.map((t, i) => (
           <div class="item" key={t.name}>
@@ -290,7 +290,7 @@ function LogScreen({ data, initial, isNew, onSave, onDelete, onBack }: {
           ))}
           <Adder label="Add something you tried" onAdd={addTried} />
         </div>
-      </section>
+      </section>}
 
       <div class="row bottom">
         <button class="primary" onClick={() => onSave(e)}>Save</button>
@@ -322,7 +322,7 @@ function Events({ data, only, onEdit, onNotice, onClear, onBack }: {
               <span class="muted">{fmtDate(e.at)}</span>
             </div>
             {e.triggers.length > 0 && <p>{e.triggers.map(lc).join(', ')}</p>}
-            {e.symptoms.length > 0 && <><Arrow /><p>{e.symptoms.map((s) => `${lc(s.name)} (${s.severity})`).join(', ')}</p></>}
+            {e.symptoms.length > 0 && <><Arrow /><p>{e.symptoms.map((s) => `${lc(s.name)} (${severityLabel(s.severity, t?.good)})`).join(', ')}</p></>}
             {e.tried.length > 0 && <><Arrow /><p>{e.tried.map((s) => `${lc(s.name)} ${effectLabel(s.effect)}`).join(', ')}</p></>}
             {e.note && <p class="muted">{e.note}</p>}
             {(e.symptoms.length > 0) && (
@@ -343,9 +343,9 @@ const Check = () => (
 
 const Arrow = () => <span class="arrow" aria-hidden="true">↓</span>
 
-const patternText = (p: Pattern) =>
+const patternText = (p: Pattern, good?: boolean) =>
   p.kind === 'trigger'
-    ? `${lc(p.trigger)} → ${lc(p.symptom)}${p.severity ? ` (${p.severity})` : ''}`
+    ? `${lc(p.trigger)} → ${lc(p.symptom)}${p.severity ? ` (${severityLabel(p.severity, good)})` : ''}`
     : `${lc(p.tried)} for ${lc(p.symptom)} ${effectPattern(p.effect)}`
 
 function PatternsScreen({ data, update, onBack, onAdd, onShow }: {
@@ -361,7 +361,7 @@ function PatternsScreen({ data, update, onBack, onAdd, onShow }: {
       {withPatterns.map((t) => {
         const mine = data.patterns.filter((p) => p.trackerId === t.id)
         const groups = [
-          { label: 'Triggers', items: mine.filter((p) => p.kind === 'trigger') },
+          { label: t.good ? 'Leads to' : 'Triggers', items: mine.filter((p) => p.kind === 'trigger') },
           { label: 'Supports', items: mine.filter((p) => p.kind === 'support') },
         ]
         const isEditing = editing === t.id
@@ -378,13 +378,13 @@ function PatternsScreen({ data, update, onBack, onAdd, onShow }: {
                 <ul>
                   {g.items.map((p) => (
                     <li key={p.id} class="prow">
-                      <span class="sr-only">{patternText(p)}</span>
+                      <span class="sr-only">{patternText(p, t.good)}</span>
                       {p.kind === 'trigger' ? (
                         <span class="prow-text" aria-hidden="true">
                           {lc(p.trigger)}
                           <svg class="parrow" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15 M13 6l6 6-6 6" /></svg>
                           {lc(p.symptom)}
-                          {p.severity && <span class="badge">{p.severity}</span>}
+                          {p.severity && <span class="badge">{severityLabel(p.severity, t.good)}</span>}
                         </span>
                       ) : (
                         <span class="prow-text" aria-hidden="true">
@@ -393,7 +393,7 @@ function PatternsScreen({ data, update, onBack, onAdd, onShow }: {
                         </span>
                       )}
                       <Evidence data={data} p={p} onShow={onShow} />
-                      {isEditing && <button class="x" aria-label={`Remove ${patternText(p)}`} onClick={() => remove(p.id)}>×</button>}
+                      {isEditing && <button class="x" aria-label={`Remove ${patternText(p, t.good)}`} onClick={() => remove(p.id)}>×</button>}
                     </li>
                   ))}
                 </ul>
@@ -412,10 +412,11 @@ function PatternsScreen({ data, update, onBack, onAdd, onShow }: {
 
 function Evidence({ data, p, onShow }: { data: Data; p: Pattern; onShow: (ids: string[], label: string) => void }) {
   const es = evidence(data, p)
+  const good = data.trackers.find((t) => t.id === p.trackerId)?.good
   if (es.length === 0) return <span class="count">added by you</span>
   const n = `${es.length} event${es.length === 1 ? '' : 's'}`
   return (
-    <button class="count link" aria-label={`${n} for ${patternText(p)}`} onClick={() => onShow(es.map((e) => e.id), patternText(p))}>{n}</button>
+    <button class="count link" aria-label={`${n} for ${patternText(p, good)}`} onClick={() => onShow(es.map((e) => e.id), patternText(p, good))}>{n}</button>
   )
 }
 
@@ -453,11 +454,11 @@ function Pick({ label, options, value, onPick, free }: {
   )
 }
 
-function NoticePattern({ entry, title, onSave, onBack, free }: {
-  entry: Entry; title: string; onSave: (p: Pattern) => void; onBack: () => void; free?: boolean
+function NoticePattern({ entry, title, onSave, onBack, free, good }: {
+  entry: Entry; title: string; onSave: (p: Pattern) => void; onBack: () => void; free?: boolean; good?: boolean
 }) {
   const canTrigger = free || entry.triggers.length > 0
-  const canSupport = free || entry.tried.length > 0
+  const canSupport = !good && (free || entry.tried.length > 0)
   const [kind, setKind] = useState<'trigger' | 'support'>(canTrigger || !canSupport ? 'trigger' : 'support')
   const [trigger, setTrigger] = useState(entry.triggers[0] ?? '')
   const [symptom, setSymptom] = useState(entry.symptoms[0]?.name ?? '')
@@ -482,18 +483,18 @@ function NoticePattern({ entry, title, onSave, onBack, free }: {
   return (
     <main class="app">
       <Header title={title} onBack={onBack} />
-      <div class="row">
+      {!good && <div class="row">
         <button class="chip" aria-pressed={kind === 'trigger'} disabled={!canTrigger} onClick={() => setKind('trigger')}>Trigger</button>
         <button class="chip" aria-pressed={kind === 'support'} disabled={!canSupport} onClick={() => setKind('support')}>Support</button>
-      </div>
+      </div>}
       {kind === 'trigger' ? (
         <>
-          <Pick label="What led up to it?" options={entry.triggers} value={trigger} onPick={setTrigger} free={free} />
-          <Pick label="Symptom" options={symptoms} value={symptom} onPick={pickSymptom} free={free} />
+          <Pick label={good ? 'Context' : 'What led up to it?'} options={entry.triggers} value={trigger} onPick={setTrigger} free={free} />
+          <Pick label={good ? 'What did it lead to?' : 'Symptom'} options={symptoms} value={symptom} onPick={pickSymptom} free={free} />
           <section>
-            <label class="h2" for="sev">Severity</label>
+            <label class="h2" for="sev">{good ? 'How much' : 'Severity'}</label>
             <select id="sev" class="field-select" value={severity} onChange={(ev) => setSeverity(ev.currentTarget.value as Severity)}>
-              {SEVERITIES.map((v) => <option value={v}>{v}</option>)}
+              {SEVERITIES.map((v) => <option value={v}>{severityLabel(v, good)}</option>)}
             </select>
           </section>
         </>
@@ -512,7 +513,7 @@ function NoticePattern({ entry, title, onSave, onBack, free }: {
       <p class="preview">
         {ready && patternText(kind === 'trigger'
           ? { id: '', trackerId: '', kind, trigger, symptom, severity }
-          : { id: '', trackerId: '', kind, symptom, tried, effect })}
+          : { id: '', trackerId: '', kind, symptom, tried, effect }, good)}
       </p>
       <button class="primary" disabled={!ready} onClick={() => onSave(kind === 'trigger'
         ? { id: newId(), trackerId: entry.trackerId, kind, trigger, symptom, severity }
@@ -524,10 +525,15 @@ function NoticePattern({ entry, title, onSave, onBack, free }: {
 function AddTracker({ onSave, onBack }: { onSave: (t: Tracker) => void; onBack: () => void }) {
   const [name, setName] = useState('')
   const [icon, setIcon] = useState('heart')
+  const [good, setGood] = useState(false)
   return (
     <main class="app">
       <Header title="Add" onBack={onBack} />
-      <form class="stack" onSubmit={(ev) => { ev.preventDefault(); if (name.trim()) onSave({ id: newId(), name: name.trim(), icon }) }}>
+      <form class="stack" onSubmit={(ev) => { ev.preventDefault(); if (name.trim()) onSave({ id: newId(), name: name.trim(), icon, ...(good ? { good } : {}) }) }}>
+        <div class="row">
+          <button type="button" class="chip" aria-pressed={!good} onClick={() => setGood(false)}>Symptom</button>
+          <button type="button" class="chip" aria-pressed={good} onClick={() => setGood(true)}>Something good</button>
+        </div>
         <label class="h2" for="tname">Name</label>
         <input id="tname" value={name} onInput={(e) => setName(e.currentTarget.value)} autoFocus />
         <span class="h2">Icon</span>

@@ -17,7 +17,13 @@ export interface Tracker {
   id: string
   name: string
   icon: string
+  /** A good thing: log the context and what it led to, with no "what did you try?". */
+  good?: boolean
 }
+
+/** Severity wording: symptoms are mild/moderate/severe; good things are a little/some/a lot. */
+export const severityLabel = (s: Severity, good?: boolean) =>
+  good ? ({ mild: 'a little', moderate: 'some', severe: 'a lot' } as const)[s] : s
 
 export interface SymptomLog {
   name: string
@@ -52,7 +58,13 @@ export interface Data {
   patterns: Pattern[]
   /** Set once the first-time note about the examples is closed. */
   introDone?: boolean
+  /** Set once the default good-things category has been offered, so removing it sticks. */
+  goodAdded?: boolean
 }
+
+export const GOOD_TRACKER: Tracker = { id: 'good', name: 'Something Good', icon: 'sun', good: true }
+/** Categories that used to ship by default; dropped from saved data if never used. */
+const RETIRED_DEFAULTS = ['arthritis', 'ocd']
 
 export const newId = () =>
   (globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36))
@@ -63,7 +75,9 @@ export const defaultData = (): Data => ({
     { id: 'migraine', name: 'Migraine', icon: 'bolt' },
     { id: 'overwhelmed', name: 'Overwhelmed', icon: 'waves' },
     { id: 'unsure', name: 'Not Sure Yet', icon: 'question' },
+    GOOD_TRACKER,
   ],
+  goodAdded: true,
   entries: exampleEntries(),
   patterns: [
     { id: 'ex-p1', trackerId: 'migraine', kind: 'trigger', trigger: 'Bright Light', symptom: 'Headache', severity: 'severe', example: true },
@@ -155,5 +169,13 @@ export function isData(x: unknown): x is Data {
 
 /** Fills in fields added after the first release, so older saves and backups still load. */
 export function upgrade(d: Data): Data {
-  return Array.isArray(d.patterns) ? d : { ...d, patterns: [] }
+  let out: Data = Array.isArray(d.patterns) ? d : { ...d, patterns: [] }
+  const used = (id: string) => out.entries.some((e) => e.trackerId === id) || out.patterns.some((p) => p.trackerId === id)
+  const trackers = out.trackers.filter((t) => !RETIRED_DEFAULTS.includes(t.id) || used(t.id))
+  if (trackers.length !== out.trackers.length) out = { ...out, trackers }
+  if (!out.goodAdded) {
+    const hasGood = out.trackers.some((t) => t.good || t.id === GOOD_TRACKER.id)
+    out = { ...out, goodAdded: true, trackers: hasGood ? out.trackers : [...out.trackers, GOOD_TRACKER] }
+  }
+  return out
 }

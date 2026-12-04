@@ -14,6 +14,7 @@ type Screen =
   | { name: 'addTracker' }
   | { name: 'backup' }
   | { name: 'notice'; entry: Entry }
+  | { name: 'addPattern'; trackerId?: string }
 
 const isToday = (iso: string) => new Date(iso).toDateString() === new Date().toDateString()
 const fmtDate = (iso: string) =>
@@ -54,13 +55,28 @@ export function App() {
     case 'events':
       return <Events data={data} onEdit={editLog} onNotice={(entry) => setScreen({ name: 'notice', entry })} onBack={home} />
     case 'patterns':
-      return <PatternsScreen data={data} update={update} onBack={home} />
+      return <PatternsScreen data={data} update={update} onBack={home} onAdd={(trackerId) => setScreen({ name: 'addPattern', trackerId })} />
     case 'notice':
       return (
         <NoticePattern entry={screen.entry} title={tracker(screen.entry.trackerId)?.name ?? 'Pattern'}
           onBack={() => setScreen({ name: 'events' })}
           onSave={(p) => { update({ ...data, patterns: [...data.patterns, p] }); setScreen({ name: 'patterns' }) }} />
       )
+    case 'addPattern': {
+      const back = () => setScreen({ name: 'patterns' })
+      const t = screen.trackerId ? tracker(screen.trackerId) : undefined
+      if (!t) return <ChooseTracker data={data} onBack={back} onPick={(id) => setScreen({ name: 'addPattern', trackerId: id })} />
+      const v = vocabulary(data, t.id)
+      const known: Entry = {
+        id: '', trackerId: t.id, at: '', triggers: v.triggers,
+        symptoms: v.symptoms.map((name) => ({ name, severity: 'mild' as Severity })),
+        tried: [...new Set([...v.helped, ...v.tried])].map((name) => ({ name, effect: 'some' as Effect })),
+      }
+      return (
+        <NoticePattern entry={known} title={t.name} free onBack={back}
+          onSave={(p) => { update({ ...data, patterns: [...data.patterns, p] }); back() }} />
+      )
+    }
     case 'addTracker':
       return (
         <AddTracker onBack={home} onSave={(t) => { update({ ...data, trackers: [...data.trackers, t] }); home() }} />
@@ -305,7 +321,9 @@ const patternText = (p: Pattern) =>
     ? `${lc(p.trigger)} → ${lc(p.symptom)}${p.severity ? ` (${p.severity})` : ''}`
     : `${lc(p.symptom)}: ${lc(p.tried)} ${effectPattern(p.effect)}`
 
-function PatternsScreen({ data, update, onBack }: { data: Data; update: (d: Data) => void; onBack: () => void }) {
+function PatternsScreen({ data, update, onBack, onAdd }: {
+  data: Data; update: (d: Data) => void; onBack: () => void; onAdd: (trackerId?: string) => void
+}) {
   const [editing, setEditing] = useState<string | null>(null)
   const withPatterns = data.trackers.filter((t) => data.patterns.some((p) => p.trackerId === t.id))
   const remove = (id: string) => update({ ...data, patterns: data.patterns.filter((p) => p.id !== id) })
@@ -355,28 +373,53 @@ function PatternsScreen({ data, update, onBack }: { data: Data; update: (d: Data
           </article>
         )
       })}
+      <button class="tile add add-wide" onClick={() => onAdd()}>
+        <span class="tile-icon"><Plus size={26} /></span>
+        <span>add</span>
+      </button>
     </main>
   )
 }
 
-function Pick({ label, options, value, onPick }: { label: string; options: string[]; value: string; onPick: (v: string) => void }) {
+function ChooseTracker({ data, onPick, onBack }: { data: Data; onPick: (id: string) => void; onBack: () => void }) {
+  return (
+    <main class="app">
+      <Header title="Add a pattern" onBack={onBack} />
+      <div class="grid">
+        {data.trackers.map((t) => (
+          <button class="tile" key={t.id} onClick={() => onPick(t.id)}>
+            <span class="tile-icon"><Icon name={t.icon} size={30} /></span>
+            <span class="tile-name">{t.name}</span>
+          </button>
+        ))}
+      </div>
+    </main>
+  )
+}
+
+function Pick({ label, options, value, onPick, free }: {
+  label: string; options: string[]; value: string; onPick: (v: string) => void; free?: boolean
+}) {
+  const [extra, setExtra] = useState<string[]>([])
+  const all = [...options, ...extra.filter((x) => !options.includes(x))]
   return (
     <section>
       <h2>{label}</h2>
       <div class="chips">
-        {options.map((o) => (
+        {all.map((o) => (
           <button key={o} class="chip" aria-pressed={o === value} onClick={() => onPick(o)}>{o}</button>
         ))}
+        {free && <Adder label={`Add to ${label}`} onAdd={(n) => { setExtra([...extra, n]); onPick(n) }} />}
       </div>
     </section>
   )
 }
 
-function NoticePattern({ entry, title, onSave, onBack }: {
-  entry: Entry; title: string; onSave: (p: Pattern) => void; onBack: () => void
+function NoticePattern({ entry, title, onSave, onBack, free }: {
+  entry: Entry; title: string; onSave: (p: Pattern) => void; onBack: () => void; free?: boolean
 }) {
-  const canTrigger = entry.triggers.length > 0
-  const canSupport = entry.tried.length > 0
+  const canTrigger = free || entry.triggers.length > 0
+  const canSupport = free || entry.tried.length > 0
   const [kind, setKind] = useState<'trigger' | 'support'>(canTrigger || !canSupport ? 'trigger' : 'support')
   const [trigger, setTrigger] = useState(entry.triggers[0] ?? '')
   const [symptom, setSymptom] = useState(entry.symptoms[0]?.name ?? '')
@@ -407,8 +450,8 @@ function NoticePattern({ entry, title, onSave, onBack }: {
       </div>
       {kind === 'trigger' ? (
         <>
-          <Pick label="What led up to it?" options={entry.triggers} value={trigger} onPick={setTrigger} />
-          <Pick label="Symptom" options={symptoms} value={symptom} onPick={pickSymptom} />
+          <Pick label="What led up to it?" options={entry.triggers} value={trigger} onPick={setTrigger} free={free} />
+          <Pick label="Symptom" options={symptoms} value={symptom} onPick={pickSymptom} free={free} />
           <section>
             <label class="h2" for="sev">Severity</label>
             <select id="sev" class="field-select" value={severity} onChange={(ev) => setSeverity(ev.currentTarget.value as Severity)}>
@@ -418,8 +461,8 @@ function NoticePattern({ entry, title, onSave, onBack }: {
         </>
       ) : (
         <>
-          <Pick label="Symptom" options={symptoms} value={symptom} onPick={pickSymptom} />
-          <Pick label="What did you try?" options={entry.tried.map((t) => t.name)} value={tried} onPick={pickTried} />
+          <Pick label="Symptom" options={symptoms} value={symptom} onPick={pickSymptom} free={free} />
+          <Pick label="What did you try?" options={entry.tried.map((t) => t.name)} value={tried} onPick={pickTried} free={free} />
           <section>
             <label class="h2" for="eff">How much does it help?</label>
             <select id="eff" class="field-select" value={effect} onChange={(ev) => setEffect(ev.currentTarget.value as Effect)}>

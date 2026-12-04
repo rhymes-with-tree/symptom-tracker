@@ -116,3 +116,7 @@ textarea { width: 100%; padding: 10px; }
 .count { font-size: 13px; color: var(--muted); font-style: italic; white-space: nowrap; }
 .count.link { min-height: 40px; padding: 0 2px; text-decoration: underline; font-weight: 400; font-style: normal; color: #343730; }
 .filter { display: flex; align-items: center; gap: 2px; background: var(--soft); border-radius: 10px; padding-left: 12px; font-size: 15px; }
+/* Log title doubles as a quiet picker, so a past event can be moved to another category. */
+.title-select select { font-size: 26px; font-weight: 700; color: var(--ink); padding: 0 26px 0 0; min-height: 40px;
+  background-position: right 10px center, right 4px center; background-size: 6px 6px; }
+.intro { background: var(--soft); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }

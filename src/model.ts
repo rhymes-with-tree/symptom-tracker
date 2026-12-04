@@ -37,18 +37,21 @@ export interface Entry {
   symptoms: SymptomLog[]
   tried: TriedLog[]
   note?: string
+  example?: boolean
 }
 
 /** A pattern the person noticed and wrote down. */
 export type Pattern =
-  | { id: string; trackerId: string; kind: 'trigger'; trigger: string; symptom: string; severity?: Severity }
-  | { id: string; trackerId: string; kind: 'support'; symptom: string; tried: string; effect: Effect }
+  | { id: string; trackerId: string; kind: 'trigger'; trigger: string; symptom: string; severity?: Severity; example?: boolean }
+  | { id: string; trackerId: string; kind: 'support'; symptom: string; tried: string; effect: Effect; example?: boolean }
 
 export interface Data {
   version: 1
   trackers: Tracker[]
   entries: Entry[]
   patterns: Pattern[]
+  /** Set once the first-time note about the examples is closed. */
+  introDone?: boolean
 }
 
 export const newId = () =>
@@ -63,9 +66,38 @@ export const defaultData = (): Data => ({
     { id: 'ocd', name: 'OCD', icon: 'loop' },
     { id: 'unsure', name: 'Not Sure Yet', icon: 'question' },
   ],
-  entries: [],
-  patterns: [],
+  entries: exampleEntries(),
+  patterns: [
+    { id: 'ex-p1', trackerId: 'migraine', kind: 'trigger', trigger: 'Bright Light', symptom: 'Headache', severity: 'severe', example: true },
+    { id: 'ex-p2', trackerId: 'migraine', kind: 'support', symptom: 'Headache', tried: 'Dark Room', effect: 'lot', example: true },
+    { id: 'ex-p3', trackerId: 'overwhelmed', kind: 'trigger', trigger: 'Loud Noise', symptom: 'Shutdown', severity: 'moderate', example: true },
+    { id: 'ex-p4', trackerId: 'overwhelmed', kind: 'support', symptom: 'Shutdown', tried: 'Quiet Break', effect: 'lot', example: true },
+  ],
 })
+
+const daysAgo = (n: number) => new Date(Date.now() - n * 86400000).toISOString()
+
+/** Two example events, shown the first time the app opens. */
+function exampleEntries(): Entry[] {
+  return [
+    {
+      id: 'ex-migraine', trackerId: 'migraine', at: daysAgo(1), example: true,
+      triggers: ['Poor Sleep', 'Bright Light', 'Skipped Meal'],
+      symptoms: [{ name: 'Headache', severity: 'severe' }, { name: 'Light Sensitivity', severity: 'moderate' }, { name: 'Nausea', severity: 'mild' }],
+      tried: [{ name: 'Dark Room', effect: 'lot' }, { name: 'Water', effect: 'little' }],
+    },
+    {
+      id: 'ex-overwhelmed', trackerId: 'overwhelmed', at: daysAgo(2), example: true,
+      triggers: ['Loud Noise', 'Crowds', 'Too Many Tasks'],
+      symptoms: [{ name: 'Racing Thoughts', severity: 'moderate' }, { name: 'Irritability', severity: 'mild' }, { name: 'Shutdown', severity: 'moderate' }],
+      tried: [{ name: 'Headphones', effect: 'some' }, { name: 'Quiet Break', effect: 'lot' }],
+    },
+  ]
+}
+
+export const hasExamples = (d: Data) => d.entries.some((e) => e.example) || d.patterns.some((p) => p.example)
+export const withoutExamples = (d: Data): Data =>
+  ({ ...d, entries: d.entries.filter((e) => !e.example), patterns: d.patterns.filter((p) => !p.example), introDone: true })
 
 const norm = (s: string) => s.trim().toLowerCase()
 

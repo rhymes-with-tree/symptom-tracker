@@ -59,3 +59,15 @@ describe('evidence', () => {
     expect(evidence(d, { id: '', trackerId: 'arthritis', kind: 'support', symptom: 'Stiff Hands', tried: 'Heat', effect: 'lot' })).toHaveLength(0)
   })
 })
+
+describe('examples', () => {
+  it('starts with a Migraine and an Overwhelmed example that can be removed', async () => {
+    const { hasExamples, withoutExamples } = await import('./model')
+    const d = defaultData()
+    expect(d.entries.map((e) => e.trackerId).sort()).toEqual(['migraine', 'overwhelmed'])
+    expect(hasExamples(d)).toBe(true)
+    const cleared = withoutExamples(d)
+    expect(hasExamples(cleared)).toBe(false)
+    expect(cleared.introDone).toBe(true)
+  })
+})

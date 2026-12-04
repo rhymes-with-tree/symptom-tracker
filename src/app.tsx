@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import {
-  EFFECTS, SEVERITIES, effectLabel, effectPattern, evidence, newId, vocabulary,
+  EFFECTS, SEVERITIES, effectLabel, effectPattern, evidence, hasExamples, newId, vocabulary, withoutExamples,
   type Data, type Effect, type Entry, type Pattern, type Severity, type Tracker,
 } from './model'
 import { exportFile, importFile, load, save } from './store'
@@ -46,9 +46,8 @@ export function App() {
     case 'home':
       return <Home data={data} onPick={startLog} onUpdate={editLog} go={setScreen} update={update} />
     case 'log': {
-      const t = tracker(screen.entry.trackerId)
       return (
-        <LogScreen key={screen.entry.id} data={data} title={t?.name ?? 'Event'} initial={screen.entry} isNew={screen.isNew}
+        <LogScreen key={screen.entry.id} data={data} initial={screen.entry} isNew={screen.isNew}
           onSave={saveEntry} onDelete={deleteEntry} onBack={home} />
       )
     }
@@ -134,6 +133,16 @@ function Home({ data, onPick, onUpdate, go, update }: {
         <h1>What's happening?</h1>
       </header>
 
+      {!data.introDone && hasExamples(data) && (
+        <div class="intro">
+          <p>There are two examples, a <strong>Migraine</strong> and an <strong>Overwhelmed</strong>, in My Events and My Patterns.</p>
+          <div class="row">
+            <button class="primary" onClick={() => update({ ...data, introDone: true })}>Keep them</button>
+            <button class="secondary" onClick={() => update(withoutExamples(data))}>Remove them</button>
+          </div>
+        </div>
+      )}
+
       {confirm && (
         <div class="panel" role="alert">
           <p>Remove {confirm.name}{countFor(data, confirm.id) ? ` and its ${countFor(data, confirm.id)} logged events` : ''}? This can't be undone.</p>
@@ -187,8 +196,8 @@ function Adder({ label, onAdd }: { label: string; onAdd: (name: string) => void 
   )
 }
 
-function LogScreen({ data, title, initial, isNew, onSave, onDelete, onBack }: {
-  data: Data; title: string; initial: Entry; isNew: boolean
+function LogScreen({ data, initial, isNew, onSave, onDelete, onBack }: {
+  data: Data; initial: Entry; isNew: boolean
   onSave: (e: Entry) => void; onDelete: (id: string) => void; onBack: () => void
 }) {
   const [e, setE] = useState(initial)
@@ -249,7 +258,16 @@ function LogScreen({ data, title, initial, isNew, onSave, onDelete, onBack }: {
 
   return (
     <main class="app log">
-      <Header title={title} onBack={onBack} />
+      <header class="header">
+        <div class="header-row">
+          <button class="link" onClick={onBack}>‹ Back</button>
+        </div>
+        <div class="title-select">
+          <select aria-label="What's happening" value={e.trackerId} onChange={(ev) => setE({ ...e, trackerId: ev.currentTarget.value })}>
+            {data.trackers.map((t) => <option value={t.id}>{t.name}</option>)}
+          </select>
+        </div>
+      </header>
 
       {symptomsSection}
       {triggersSection}

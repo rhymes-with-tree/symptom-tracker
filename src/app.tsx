@@ -135,10 +135,10 @@ function Home({ data, onPick, onUpdate, go, update }: {
 
       {!data.introDone && hasExamples(data) && (
         <div class="intro">
-          <p>My Events and My Patterns have two example events, a <strong>Migraine</strong> and an <strong>Overwhelmed</strong>. Removing them keeps the tiles.</p>
+          <p><strong>Migraine</strong> and <strong>Overwhelmed</strong> are examples, with a sample event in My Events and My Patterns.</p>
           <div class="row">
-            <button class="primary" onClick={() => update({ ...data, introDone: true })}>Keep examples</button>
-            <button class="secondary" onClick={() => update(withoutExamples(data))}>Remove examples</button>
+            <button class="primary" onClick={() => update({ ...data, introDone: true })}>Keep them</button>
+            <button class="secondary" onClick={() => update(withoutExamples(data))}>Remove them</button>
           </div>
         </div>
       )}

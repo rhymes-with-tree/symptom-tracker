@@ -69,6 +69,13 @@ describe('examples', () => {
     const cleared = withoutExamples(d)
     expect(hasExamples(cleared)).toBe(false)
     expect(cleared.introDone).toBe(true)
+    expect(cleared.trackers.map((t) => t.id)).toEqual(['unsure', 'good'])
+  })
+
+  it('keeps an example tile you have logged your own events in', async () => {
+    const { withoutExamples } = await import('./model')
+    const d = { ...defaultData(), entries: [...defaultData().entries, entry({ trackerId: 'migraine' })] }
+    expect(withoutExamples(d).trackers.map((t) => t.id)).toContain('migraine')
   })
 })
 

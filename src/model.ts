@@ -108,8 +108,16 @@ function exampleEntries(): Entry[] {
 }
 
 export const hasExamples = (d: Data) => d.entries.some((e) => e.example) || d.patterns.some((p) => p.example)
-export const withoutExamples = (d: Data): Data =>
-  ({ ...d, entries: d.entries.filter((e) => !e.example), patterns: d.patterns.filter((p) => !p.example), introDone: true })
+/** The example categories; removing the examples removes these tiles too unless you've used them. */
+const EXAMPLE_TRACKERS = ['migraine', 'overwhelmed']
+
+export function withoutExamples(d: Data): Data {
+  const entries = d.entries.filter((e) => !e.example)
+  const patterns = d.patterns.filter((p) => !p.example)
+  const used = (id: string) => entries.some((e) => e.trackerId === id) || patterns.some((p) => p.trackerId === id)
+  const trackers = d.trackers.filter((t) => !EXAMPLE_TRACKERS.includes(t.id) || used(t.id))
+  return { ...d, trackers, entries, patterns, introDone: true }
+}
 
 const norm = (s: string) => s.trim().toLowerCase()
 

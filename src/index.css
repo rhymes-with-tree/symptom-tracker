@@ -99,3 +99,15 @@ textarea { width: 100%; padding: 10px; }
 .app.log { gap: 28px; }
 .app.log .header { margin-bottom: -12px; }
 .secondary.plain { background: transparent; font-weight: 400; }
+/* Patterns: one card per tracker in the mockup palette. */
+.pcard { background: var(--card); border-radius: 16px; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 2px; }
+.pcard-head { display: flex; align-items: center; gap: 8px; font-size: 19px; }
+.pcard-head .link { margin-left: auto; }
+.pcard h3 { color: var(--muted); }
+.prow { display: flex; align-items: center; gap: 4px; background: var(--bg); border-radius: 10px; padding: 8px 12px; min-height: 40px; }
+.prow-text { flex: 1; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 16px; }
+.parrow { color: var(--brand); flex: none; }
+.badge { font-size: 13px; padding: 2px 10px; border-radius: 10px; background: var(--soft); color: var(--ink); }
+.badge-sage { background: var(--brand); color: var(--on-brand); font-weight: 600; }
+.badge-dark { background: var(--nav); color: var(--on-nav); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

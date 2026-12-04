@@ -320,17 +320,32 @@ function PatternsScreen({ data, update, onBack }: { data: Data; update: (d: Data
         ]
         const isEditing = editing === t.id
         return (
-          <article class="event" key={t.id}>
-            <div class="event-head">
-              <span><strong>{t.name}</strong> <button class="link small" onClick={() => setEditing(isEditing ? null : t.id)}>{isEditing ? 'done' : 'edit'}</button></span>
+          <article class="pcard" key={t.id}>
+            <div class="pcard-head">
+              <span class="tile-icon"><Icon name={t.icon} size={24} /></span>
+              <strong>{t.name}</strong>
+              <button class="link small" onClick={() => setEditing(isEditing ? null : t.id)}>{isEditing ? 'done' : 'edit'}</button>
             </div>
             {groups.filter((g) => g.items.length).map((g) => (
               <div key={g.label}>
                 <h3>{g.label}</h3>
                 <ul>
                   {g.items.map((p) => (
-                    <li key={p.id} class="pattern">
-                      <span>{patternText(p)}</span>
+                    <li key={p.id} class="prow">
+                      <span class="sr-only">{patternText(p)}</span>
+                      {p.kind === 'trigger' ? (
+                        <span class="prow-text" aria-hidden="true">
+                          {lc(p.trigger)}
+                          <svg class="parrow" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15 M13 6l6 6-6 6" /></svg>
+                          {lc(p.symptom)}
+                          {p.severity && <span class="badge">{p.severity}</span>}
+                        </span>
+                      ) : (
+                        <span class="prow-text" aria-hidden="true">
+                          {lc(p.symptom)}: {lc(p.tried)}
+                          <span class={`badge ${p.effect === 'worse' || p.effect === 'none' ? 'badge-dark' : 'badge-sage'}`}>{effectPattern(p.effect)}</span>
+                        </span>
+                      )}
                       {isEditing && <button class="x" aria-label={`Remove ${patternText(p)}`} onClick={() => remove(p.id)}>×</button>}
                     </li>
                   ))}

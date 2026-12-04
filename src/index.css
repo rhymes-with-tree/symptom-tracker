@@ -91,3 +91,7 @@ textarea { width: 100%; padding: 10px; }
 .pattern { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .preview { font-size: 18px; min-height: 26px; }
 .chip:disabled { opacity: .4; cursor: default; }
+/* "What led up to it?" chips match the symptom rows: light green when picked, outlined when not. */
+.chip.trigger { display: flex; align-items: center; gap: 6px; background: transparent; border-color: var(--soft); color: var(--ink2); }
+.chip.trigger[aria-pressed='true'] { background: var(--soft); border-color: var(--soft); color: var(--ink); font-weight: 400; }
+.chip.trigger svg { color: var(--brand-ink); }

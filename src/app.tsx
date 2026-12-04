@@ -190,14 +190,12 @@ function LogScreen({ data, title, initial, isNew, onSave, onDelete, onBack }: {
     return prev?.symptoms.find((s) => s.name.toLowerCase() === name.toLowerCase())?.severity
   }
 
-  // "Not Sure Yet" goes straight to symptoms.
-  const unsure = e.trackerId === 'unsure'
   const triggersSection = (
       <section>
         <h2>What led up to it?</h2>
         <div class="chips">
           {triggerOptions.map((t) => (
-            <button key={t} class="chip" aria-pressed={has(e.triggers, t)} onClick={() => toggleTrigger(t)}>{t}</button>
+            <button key={t} class="chip trigger" aria-pressed={has(e.triggers, t)} onClick={() => toggleTrigger(t)}>{has(e.triggers, t) && <Check />}{t}</button>
           ))}
           <Adder label="Add something that led up to it" onAdd={(t) => !has(e.triggers, t) && setE({ ...e, triggers: [...e.triggers, t] })} />
         </div>
@@ -235,7 +233,8 @@ function LogScreen({ data, title, initial, isNew, onSave, onDelete, onBack }: {
     <main class="app">
       <Header title={title} onBack={onBack} />
 
-      {unsure ? <>{symptomsSection}{triggersSection}</> : <>{triggersSection}{symptomsSection}</>}
+      {symptomsSection}
+      {triggersSection}
 
       <section>
         <h2>What did you try?</h2>
@@ -292,6 +291,12 @@ function Events({ data, onEdit, onNotice, onBack }: {
     </main>
   )
 }
+
+const Check = () => (
+  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </svg>
+)
 
 const Arrow = () => <span class="arrow" aria-hidden="true">↓</span>
 

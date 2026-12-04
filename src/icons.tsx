@@ -12,6 +12,8 @@ export const ICONS: Record<string, string> = {
   leaf: 'M5 19C5 10 10 5 20 4c0 10-5 15-14 15z M5 19l7-7',
   ear: 'M7 9a5 5 0 1 1 10 0c0 3-3 4-3 7a3 3 0 0 1-6 0 M10 9a2 2 0 1 1 4 0',
   stomach: 'M9 3v4c0 2-4 3-4 8a6 6 0 0 0 12 0c0-3-2-4-4-4s-2-2-2-4V3',
+  calendar: 'M8 2v3 M16 2v3 M3 9h18 M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M8 14h4v3H8z',
+  network: 'M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0 M12 10V6 M12 14v4 M10.3 10.8L7 8.5 M13.7 10.8L17 8.5 M10.3 13.2L7 15.5 M13.7 13.2L17 15.5 M10.5 4.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0 M10.5 19.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0 M4 7.3a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0 M17 7.3a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0 M4 16.7a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0 M17 16.7a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0',
   hand: 'M8 13V5.5a1.5 1.5 0 0 1 3 0V11 M11 10V4.5a1.5 1.5 0 0 1 3 0V11 M14 10.5V6a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7c-2 0-3.5-.8-5-2.5L3 15.5a1.5 1.5 0 0 1 2.3-2L8 16',
 }
 export const ICON_NAMES = Object.keys(ICONS)
@@ -26,7 +28,7 @@ export function Icon({ name, size = 24, stroke = 1.75 }: { name: string; size?: 
 }
 
 export const Plus = ({ size = 20 }: { size?: number }) => (
-  <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+  <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round">
     <path d="M12 5v14M5 12h14" />
   </svg>
 )

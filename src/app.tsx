@@ -145,8 +145,8 @@ function Home({ data, onPick, onUpdate, go, update }: {
       </div>
 
       <nav class="nav">
-        <button class="navbtn" onClick={() => go({ name: 'events' })}><Icon name="sun" size={22} stroke={2} /> My Events</button>
-        <button class="navbtn" onClick={() => go({ name: 'patterns' })}><Icon name="joint" size={22} stroke={2} /> My Patterns</button>
+        <button class="navbtn" onClick={() => go({ name: 'events' })}><Icon name="calendar" size={22} stroke={2} /> My Events</button>
+        <button class="navbtn" onClick={() => go({ name: 'patterns' })}><Icon name="network" size={22} stroke={2} /> My Patterns</button>
       </nav>
       <button class="link small" onClick={() => go({ name: 'backup' })}>Backup and restore</button>
     </main>

@@ -42,8 +42,25 @@ export interface Entry {
   triggers: string[]
   symptoms: SymptomLog[]
   tried: TriedLog[]
+  /** Older single note; still shown on the Events list. */
   note?: string
+  /** Free-text notes, one per section of the log. */
+  notes?: Notes
   example?: boolean
+}
+
+export type NoteSection = 'symptoms' | 'triggers' | 'tried'
+export type Notes = Partial<Record<NoteSection, string>>
+
+/** Trims notes and drops empty ones before saving. */
+export function cleanNotes(e: Entry): Entry {
+  const out: Notes = {}
+  for (const [k, v] of Object.entries(e.notes ?? {}) as [NoteSection, string | undefined][]) {
+    const t = v?.trim()
+    if (t) out[k] = t
+  }
+  const { notes: _, ...rest } = e
+  return Object.keys(out).length ? { ...rest, notes: out } : rest
 }
 
 /** A pattern the person noticed and wrote down. */

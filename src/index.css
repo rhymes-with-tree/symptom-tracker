@@ -125,6 +125,10 @@ textarea { width: 100%; padding: 10px; }
 .intro { background: var(--soft); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 .newcat { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .pcat { font-size: 12px; color: var(--muted); }
+/* Optional free-text notes on a log section, and how they read on Events. */
+.note-toggle { align-self: flex-start; padding: 0 2px; margin-top: 2px; }
+textarea.note { display: block; margin-top: 8px; min-height: 64px; field-sizing: content; resize: vertical; border-color: var(--soft); background: var(--field); line-height: 1.4; }
+.event-note { font-size: 15px; color: var(--muted); white-space: pre-wrap; }
 /* My Senses: a third nav button across the full width, and its page in plum. */
 .navbtn.senses { grid-column: 1 / -1; background: var(--senses); }
 .senses-page :focus-visible { outline-color: var(--senses); }

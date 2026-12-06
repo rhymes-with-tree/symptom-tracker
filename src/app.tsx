@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import {
-  EFFECTS, SEVERITIES, effectLabel, severityLabel, effectPattern, evidence, hasExamples, newId, STARTERS, vocabulary, withoutExamples,
+  EFFECTS, SENSES, SEVERITIES, effectLabel, severityLabel, effectPattern, evidence, hasExamples, newId, STARTERS, vocabulary, withoutExamples,
   type Data, type Effect, type Entry, type Pattern, type Severity, type Tracker,
 } from './model'
 import { exportFile, importFile, load, save } from './store'
@@ -11,6 +11,7 @@ type Screen =
   | { name: 'log'; entry: Entry; isNew: boolean }
   | { name: 'events'; only?: { ids: string[]; label: string } }
   | { name: 'patterns' }
+  | { name: 'senses' }
   | { name: 'addTracker' }
   | { name: 'backup' }
   | { name: 'notice'; entry: Entry }
@@ -58,6 +59,8 @@ export function App() {
     case 'patterns':
       return <PatternsScreen data={data} update={update} onBack={home} onAdd={(trackerId) => setScreen({ name: 'addPattern', trackerId })}
         onShow={(ids, label) => setScreen({ name: 'events', only: { ids, label } })} />
+    case 'senses':
+      return <SensesScreen onBack={home} />
     case 'notice':
       return (
         <NoticePattern entry={screen.entry} title={tracker(screen.entry.trackerId)?.name ?? 'Pattern'} good={tracker(screen.entry.trackerId)?.good}
@@ -178,6 +181,7 @@ function Home({ data, onPick, onUpdate, go, update }: {
       <nav class="nav">
         <button class="navbtn" onClick={() => go({ name: 'events' })}><Icon name="calendar" size={22} stroke={2} /> My Events</button>
         <button class="navbtn" onClick={() => go({ name: 'patterns' })}><Icon name="network" size={22} stroke={2} /> My Patterns</button>
+        <button class="navbtn senses" onClick={() => go({ name: 'senses' })}><Icon name="eye" size={22} stroke={2} /> My Senses</button>
       </nav>
       <button class="link small" onClick={() => go({ name: 'backup' })}>Backup and restore</button>
     </main>
@@ -364,6 +368,21 @@ function Events({ data, only, onEdit, onNotice, onClear, onBack }: {
           </article>
         )
       })}
+    </main>
+  )
+}
+
+function SensesScreen({ onBack }: { onBack: () => void }) {
+  return (
+    <main class="app senses-page">
+      <Header title="Senses" onBack={onBack} />
+      {SENSES.map((s) => (
+        <article class="event sense" key={s.id}>
+          <div class="event-head">
+            <span class="sense-name"><span class="sense-icon"><Icon name={s.icon} size={24} /></span><strong>{s.name}</strong></span>
+          </div>
+        </article>
+      ))}
     </main>
   )
 }

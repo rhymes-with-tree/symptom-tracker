@@ -64,6 +64,18 @@ export interface Data {
   sensoryAdded?: boolean
 }
 
+/** The senses listed on My Senses, each to hold its own list later. */
+export const SENSES: { id: string; name: string; icon: string }[] = [
+  { id: 'sight', name: 'Sight', icon: 'eye' },
+  { id: 'sound', name: 'Sound', icon: 'ear' },
+  { id: 'touch', name: 'Touch', icon: 'hand' },
+  { id: 'taste', name: 'Taste', icon: 'mouth' },
+  { id: 'smell', name: 'Smell', icon: 'nose' },
+  { id: 'balance', name: 'Balance and Movement', icon: 'balance' },
+  { id: 'body', name: 'Body Position', icon: 'body' },
+  { id: 'inside', name: 'Inside My Body', icon: 'stomach' },
+]
+
 export const GOOD_TRACKER: Tracker = { id: 'good', name: 'Something Good', icon: 'sun', good: true }
 /** Categories that used to ship by default; dropped from saved data if never used. */
 const RETIRED_DEFAULTS = ['arthritis', 'ocd']

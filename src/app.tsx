@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import {
-  EFFECTS, SENSES, SEVERITIES, effectLabel, severityLabel, effectPattern, evidence, hasExamples, newId, STARTERS, vocabulary, withoutExamples,
-  type Data, type Effect, type Entry, type Pattern, type Severity, type Tracker,
+  EFFECTS, SENSES, SEVERITIES, addSenseItem, prefOf, removeSenseItem, senseGroupItems, setSensePref, effectLabel, severityLabel, effectPattern, evidence, hasExamples, newId, STARTERS, vocabulary, withoutExamples,
+  type Data, type Effect, type SensePref, type Entry, type Pattern, type Severity, type Tracker,
 } from './model'
 import { exportFile, importFile, load, save } from './store'
 import { ICON_NAMES, Icon, Plus } from './icons'
@@ -12,6 +12,7 @@ type Screen =
   | { name: 'events'; only?: { ids: string[]; label: string } }
   | { name: 'patterns' }
   | { name: 'senses' }
+  | { name: 'sense'; id: string }
   | { name: 'addTracker' }
   | { name: 'backup' }
   | { name: 'notice'; entry: Entry }
@@ -60,7 +61,9 @@ export function App() {
       return <PatternsScreen data={data} update={update} onBack={home} onAdd={(trackerId) => setScreen({ name: 'addPattern', trackerId })}
         onShow={(ids, label) => setScreen({ name: 'events', only: { ids, label } })} />
     case 'senses':
-      return <SensesScreen onBack={home} />
+      return <SensesScreen data={data} onBack={home} onOpen={(id) => setScreen({ name: 'sense', id })} />
+    case 'sense':
+      return <SenseScreen data={data} id={screen.id} update={update} onBack={() => setScreen({ name: 'senses' })} />
     case 'notice':
       return (
         <NoticePattern entry={screen.entry} title={tracker(screen.entry.trackerId)?.name ?? 'Pattern'} good={tracker(screen.entry.trackerId)?.good}
@@ -372,16 +375,57 @@ function Events({ data, only, onEdit, onNotice, onClear, onBack }: {
   )
 }
 
-function SensesScreen({ onBack }: { onBack: () => void }) {
+function SensesScreen({ data, onBack, onOpen }: { data: Data; onBack: () => void; onOpen: (id: string) => void }) {
   return (
     <main class="app senses-page">
       <Header title="Senses" onBack={onBack} />
-      {SENSES.map((s) => (
-        <article class="event sense" key={s.id}>
-          <div class="event-head">
-            <span class="sense-name"><span class="sense-icon"><Icon name={s.icon} size={24} /></span><strong>{s.name}</strong></span>
+      {SENSES.map((s) => {
+        const marked = (pref: SensePref) => data.senses.filter((x) => x.sense === s.id && x.pref === pref).map((x) => lc(x.name))
+        const likes = marked('like'), dislikes = marked('dislike')
+        return (
+          <article class="event sense" key={s.id}>
+            <button class="sense-open" onClick={() => onOpen(s.id)}>
+              <span class="sense-name"><span class="sense-icon"><Icon name={s.icon} size={24} /></span><strong>{s.name}</strong></span>
+              <span class="chev" aria-hidden="true">›</span>
+            </button>
+            {likes.length > 0 && <p><span class="tag like">Like</span> {likes.join(', ')}</p>}
+            {dislikes.length > 0 && <p><span class="tag dislike">Dislike</span> {dislikes.join(', ')}</p>}
+          </article>
+        )
+      })}
+    </main>
+  )
+}
+
+function SenseScreen({ data, id, update, onBack }: { data: Data; id: string; update: (d: Data) => void; onBack: () => void }) {
+  const [editing, setEditing] = useState(false)
+  const sense = SENSES.find((s) => s.id === id)
+  if (!sense) return null
+  const hasMine = data.senses.some((x) => x.sense === id && x.mine)
+  return (
+    <main class="app senses-page">
+      <Header title={sense.name} onBack={onBack}
+        right={hasMine && <button class="link" onClick={() => setEditing(!editing)}>{editing ? 'Done' : 'Edit'}</button>} />
+      {sense.groups.map((g) => (
+        <section key={g.name}>
+          {g.name && <h2>{g.name}</h2>}
+          {senseGroupItems(data, id, g.name, g.items).map((name) => {
+            const pref = prefOf(data, id, g.name, name)
+            const mine = !g.items.includes(name)
+            const toggle = (p: SensePref) => update(setSensePref(data, id, g.name, name, pref === p ? undefined : p))
+            return (
+              <div class="item sense-item" key={name}>
+                <span class="item-name">{name}</span>
+                <button class="pref like" aria-pressed={pref === 'like'} aria-label={`Like ${name}`} onClick={() => toggle('like')}>Like</button>
+                <button class="pref dislike" aria-pressed={pref === 'dislike'} aria-label={`Dislike ${name}`} onClick={() => toggle('dislike')}>Dislike</button>
+                {editing && mine && <button class="x" aria-label={`Remove ${name}`} onClick={() => update(removeSenseItem(data, id, g.name, name))}>×</button>}
+              </div>
+            )
+          })}
+          <div class="chips">
+            <Adder label={`Add to ${g.name || sense.name}`} onAdd={(n) => update(addSenseItem(data, id, g.name, n))} />
           </div>
-        </article>
+        </section>
       ))}
     </main>
   )

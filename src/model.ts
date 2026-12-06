@@ -75,7 +75,7 @@ export interface Data {
   patterns: Pattern[]
   /** Likes, dislikes and added items on My Senses. */
   senses: SenseItem[]
-  /** Lists on My Favorites: TV, music, movies and any the person adds. */
+  /** Lists on My Favorites: TV, music, movies, foods and any the person adds. */
   favorites: FavoriteList[]
   /** Set once the first-time note about the examples is closed. */
   introDone?: boolean
@@ -164,6 +164,7 @@ export const defaultFavorites = (): FavoriteList[] => [
   { id: 'tv', name: 'TV', icon: 'tv', items: [] },
   { id: 'music', name: 'Music', icon: 'music', items: [] },
   { id: 'movies', name: 'Movies', icon: 'film', items: [] },
+  { id: 'foods', name: 'Foods', icon: 'food', items: [] },
 ]
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()

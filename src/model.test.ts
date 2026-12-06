@@ -157,11 +157,11 @@ describe('deleting sense items', () => {
 })
 
 describe('favorites', () => {
-  it('starts with TV, music and movies, and older saves get them too', async () => {
+  it('starts with TV, music, movies and foods, and older saves get them too', async () => {
     const { defaultData, upgrade } = await import('./model')
-    expect(defaultData().favorites.map((l) => l.name)).toEqual(['TV', 'Music', 'Movies'])
+    expect(defaultData().favorites.map((l) => l.name)).toEqual(['TV', 'Music', 'Movies', 'Foods'])
     const { favorites: _, ...old } = defaultData()
-    expect(upgrade(old as Data).favorites.map((l) => l.id)).toEqual(['tv', 'music', 'movies'])
+    expect(upgrade(old as Data).favorites.map((l) => l.id)).toEqual(['tv', 'music', 'movies', 'foods'])
   })
 
   it('adds, orders and removes items, skipping repeats', async () => {
@@ -186,6 +186,6 @@ describe('favorites', () => {
     const books = d.favorites.at(-1)!
     expect(books).toMatchObject({ name: 'Books', icon: 'star', items: [] })
     d = removeFavoriteList(d, books.id)
-    expect(d.favorites.map((l) => l.name)).toEqual(['TV', 'Music', 'Movies'])
+    expect(d.favorites.map((l) => l.name)).toEqual(['TV', 'Music', 'Movies', 'Foods'])
   })
 })

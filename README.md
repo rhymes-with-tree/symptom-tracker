@@ -10,7 +10,7 @@ For each event you log:
 
 **My Events** shows a timeline. **My Patterns** pulls out trigger → symptom links ("cold weather → stiff hands, 2 of 3 times") and what tends to help each symptom.
 
-**My Favorites** keeps lists of things you love: TV, music and movies to start, plus any list you add. Tap **Edit** to reorder or remove items.
+**My Favorites** keeps lists of things you love: TV, music, movies and foods to start, plus any list you add. Tap **Edit** to reorder or remove items.
 
 ## Privacy
 

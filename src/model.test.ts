@@ -88,7 +88,7 @@ describe('examples', () => {
 
 describe('upgrading saved categories', () => {
   const old = (extra: Partial<Data> = {}): Data => ({
-    version: 1, entries: [], patterns: [], introDone: true,
+    version: 1, entries: [], patterns: [], senses: [], introDone: true,
     trackers: [
       { id: 'migraine', name: 'Migraine', icon: 'bolt' },
       { id: 'arthritis', name: 'Arthritis Flare', icon: 'joint' },
@@ -122,5 +122,22 @@ describe('section notes', () => {
       notes: { symptoms: '  worse on the left side  ', triggers: '   ', tried: '' } }
     expect(cleanNotes(e).notes).toEqual({ symptoms: 'worse on the left side' })
     expect('notes' in cleanNotes({ ...e, notes: { triggers: ' ' } })).toBe(false)
+  })
+})
+
+describe('senses', () => {
+  it('sets, toggles and clears likes, keeping your own items', async () => {
+    const { defaultData, setSensePref, addSenseItem, prefOf, senseGroupItems, upgrade } = await import('./model')
+    let d = defaultData()
+    d = setSensePref(d, 'sound', '', 'Quiet', 'like')
+    expect(prefOf(d, 'sound', '', 'quiet')).toBe('like')
+    d = setSensePref(d, 'sound', '', 'Quiet', undefined)
+    expect(d.senses).toEqual([])
+    d = addSenseItem(d, 'sound', '', 'Rain')
+    d = setSensePref(d, 'sound', '', 'Rain', 'dislike')
+    d = setSensePref(d, 'sound', '', 'Rain', undefined)
+    expect(senseGroupItems(d, 'sound', '', ['Quiet'])).toEqual(['Quiet', 'Rain'])
+    const { senses: _, ...old } = d
+    expect(upgrade(old as typeof d).senses).toEqual([])
   })
 })

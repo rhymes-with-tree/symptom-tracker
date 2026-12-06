@@ -73,6 +73,8 @@ export interface Data {
   trackers: Tracker[]
   entries: Entry[]
   patterns: Pattern[]
+  /** Likes, dislikes and added items on My Senses. */
+  senses: SenseItem[]
   /** Set once the first-time note about the examples is closed. */
   introDone?: boolean
   /** Set once the default good-things category has been offered, so removing it sticks. */
@@ -80,6 +82,71 @@ export interface Data {
   /** Set once the Sensory example category has been offered. */
   sensoryAdded?: boolean
 }
+
+export type SensePref = 'like' | 'dislike'
+/** One thing in a sense list that the person marked or added. Untouched starter items aren't stored. */
+export interface SenseItem { sense: string; group: string; name: string; pref?: SensePref; mine?: boolean }
+
+export interface Sense { id: string; name: string; icon: string; groups: { name: string; items: string[] }[] }
+
+/** The senses on My Senses, each with groups of things to like or dislike. A group with no name shows no heading. */
+export const SENSES: Sense[] = [
+  { id: 'sight', name: 'Sight', icon: 'eye', groups: [
+    { name: 'Light', items: ['Daylight', 'Dim Light', 'Bright Light', 'Overhead Lights', 'Colored Lights', 'Candlelight', 'Warm Light', 'Cool Light'] },
+    { name: 'Look of a Space', items: ['Tidy and Sparse', 'Calm Colors', 'Bold Colors', 'Busy Patterns', 'Plain Colors', 'Everything in View'] },
+  ] },
+  { id: 'sound', name: 'Sound', icon: 'ear', groups: [
+    { name: '', items: ['Quiet', 'Background Chatter', 'Music While I Stim', 'White or Brown Noise', 'Loud and Lively', 'TV in the Background', 'Sudden Noises', 'Echoes'] },
+  ] },
+  { id: 'touch', name: 'Touch', icon: 'hand', groups: [
+    { name: 'Skin', items: ['Light Touch', 'Firm Pressure', 'Not Being Touched', 'Fidgets', 'Petting an Animal', 'Massage', 'Warm Shower or Bath', 'Soft Textures', 'Smooth Textures', 'Rough Textures'] },
+    { name: 'Clothes', items: ['Snug Fit', 'Loose Fit', 'No Tags or Seams', 'Breathable Fabric', 'Layers'] },
+    { name: 'Temperature', items: ['Cool', 'Warm', 'A Breeze or Fan', 'Heated Blanket', 'Cooling Blanket', 'Neither Hot nor Cold'] },
+  ] },
+  { id: 'taste', name: 'Taste', icon: 'mouth', groups: [
+    { name: '', items: ['Gum', 'Ice', 'Crunchy Snacks', 'Spicy Food', 'Fizzy Drinks', 'Warm Drinks', 'Smooth Foods', 'Mixed Textures'] },
+  ] },
+  { id: 'smell', name: 'Smell', icon: 'nose', groups: [
+    { name: '', items: ['Faint Scents', 'Essential Oils', 'Clean or Fresh Smells', 'Baking Smells', 'Earthy or Herbal Smells', 'Smells Tied to Good Memories', 'Perfume', 'Cleaning Products'] },
+  ] },
+  { id: 'balance', name: 'Balance and Movement', icon: 'balance', groups: [
+    { name: '', items: ['Jumping or Bouncing', 'Stimming', 'Rocking or Swaying', 'Swinging', 'Riding a Bike', 'Keeping Still', 'Spinning'] },
+  ] },
+  { id: 'body', name: 'Body Position', icon: 'body', groups: [
+    { name: '', items: ['Pressure', 'Weight on Me', 'Weighted Blanket', 'No Pressure', 'Lifting Heavy Things', 'Pushing or Pulling'] },
+  ] },
+  { id: 'inside', name: 'Inside My Body', icon: 'stomach', groups: [
+    { name: '', items: ['Noticing Hunger', 'Noticing Thirst', 'Noticing I Need the Bathroom', 'Feeling My Heartbeat', 'Feeling Full', 'Feeling Tired'] },
+  ] },
+]
+
+const sameItem = (a: SenseItem, b: { sense: string; group: string; name: string }) =>
+  a.sense === b.sense && a.group === b.group && a.name.toLowerCase() === b.name.toLowerCase()
+
+/** Everything in one group of a sense: the starter items, then the person's own. */
+export function senseGroupItems(d: Data, sense: string, group: string, starters: string[]) {
+  const mine = d.senses.filter((x) => x.sense === sense && x.group === group && x.mine && !starters.some((s) => s.toLowerCase() === x.name.toLowerCase()))
+  return [...starters, ...mine.map((x) => x.name)]
+}
+
+export const prefOf = (d: Data, sense: string, group: string, name: string) =>
+  d.senses.find((x) => sameItem(x, { sense, group, name }))?.pref
+
+/** Sets or clears like/dislike on an item, keeping the person's own items even when cleared. */
+export function setSensePref(d: Data, sense: string, group: string, name: string, pref?: SensePref): Data {
+  const cur = d.senses.find((x) => sameItem(x, { sense, group, name }))
+  const rest = d.senses.filter((x) => x !== cur)
+  const next: SenseItem = { sense, group, name: cur?.name ?? name, ...(pref ? { pref } : {}), ...(cur?.mine ? { mine: true } : {}) }
+  return { ...d, senses: next.pref || next.mine ? [...rest, next] : rest }
+}
+
+export function addSenseItem(d: Data, sense: string, group: string, name: string): Data {
+  if (d.senses.some((x) => sameItem(x, { sense, group, name }))) return d
+  return { ...d, senses: [...d.senses, { sense, group, name, mine: true }] }
+}
+
+export const removeSenseItem = (d: Data, sense: string, group: string, name: string): Data =>
+  ({ ...d, senses: d.senses.filter((x) => !sameItem(x, { sense, group, name })) })
 
 export const GOOD_TRACKER: Tracker = { id: 'good', name: 'Something Good', icon: 'sun', good: true }
 /** Categories that used to ship by default; dropped from saved data if never used. */
@@ -103,6 +170,7 @@ export const defaultData = (): Data => ({
   sensoryAdded: true,
   entries: [],
   patterns: [],
+  senses: [],
 })
 
 export interface Starters { triggers: string[]; symptoms: string[]; tried: string[] }
@@ -201,6 +269,7 @@ export function isData(x: unknown): x is Data {
 /** Fills in fields added after the first release, so older saves and backups still load. */
 export function upgrade(d: Data): Data {
   let out: Data = Array.isArray(d.patterns) ? d : { ...d, patterns: [] }
+  if (!Array.isArray(out.senses)) out = { ...out, senses: [] }
   const used = (id: string) => out.entries.some((e) => e.trackerId === id) || out.patterns.some((p) => p.trackerId === id)
   const trackers = out.trackers.filter((t) => !RETIRED_DEFAULTS.includes(t.id) || used(t.id))
   if (trackers.length !== out.trackers.length) out = { ...out, trackers }

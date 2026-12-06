@@ -16,13 +16,21 @@ export const ICONS: Record<string, string> = {
   network: 'M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0 M12 10V6 M12 14v4 M10.3 10.8L7 8.5 M13.7 10.8L17 8.5 M10.3 13.2L7 15.5 M13.7 13.2L17 15.5 M10.5 4.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0 M10.5 19.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0 M4 7.3a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0 M17 7.3a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0 M4 16.7a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0 M17 16.7a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0',
   hand: 'M8 13V5.5a1.5 1.5 0 0 1 3 0V11 M11 10V4.5a1.5 1.5 0 0 1 3 0V11 M14 10.5V6a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7c-2 0-3.5-.8-5-2.5L3 15.5a1.5 1.5 0 0 1 2.3-2L8 16',
 }
+/** Icons for My Senses only, kept out of the category icon picker. */
+export const SENSE_ICONS: Record<string, string> = {
+  eye: 'M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  mouth: 'M3 11c3-3 6-3 9-1.5C15 8 18 8 21 11c-2.5 4.5-6 6-9 6s-6.5-1.5-9-6z M3 11c6 1.5 12 1.5 18 0',
+  nose: 'M12 3c-.5 4-2 7-4 10a3 3 0 0 0 2.5 4.5h3A3 3 0 0 0 16 13c-2-3-3.5-6-4-10z M10 17.5c-.5 1.5-1.5 2.5-3 3 M14 17.5c.5 1.5 1.5 2.5 3 3',
+  balance: 'M12 3v18 M5 21h14 M4 8h16 M4 8l-2.5 6h5z M20 8l-2.5 6h5z M12 3a1.5 1.5 0 1 0 0 .01',
+  body: 'M12 2.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M12 7v7 M6 10l6-2 6 2 M12 14l-4 7 M12 14l4 7',
+}
 export const ICON_NAMES = Object.keys(ICONS)
 
 export function Icon({ name, size = 24, stroke = 1.75 }: { name: string; size?: number; stroke?: number }) {
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" fill="none" stroke="currentColor"
       stroke-width={stroke} stroke-linecap="round" stroke-linejoin="round">
-      <path d={ICONS[name] ?? ICONS.question} />
+      <path d={ICONS[name] ?? SENSE_ICONS[name] ?? ICONS.question} />
     </svg>
   )
 }

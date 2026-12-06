@@ -157,7 +157,10 @@ export function removeSenseItem(d: Data, sense: string, group: string, name: str
   return { ...d, senses: starter ? [...rest, { sense, group, name, hidden: true }] : rest }
 }
 
-export interface FavoriteList { id: string; name: string; icon: string; items: string[] }
+/** A subtitle inside a favorites list, with its own items. */
+export interface FavoriteGroup { id: string; name: string; items: string[] }
+/** A favorites list: items with no subtitle first, then any subtitled groups. */
+export interface FavoriteList { id: string; name: string; icon: string; items: string[]; groups?: FavoriteGroup[] }
 
 /** The lists My Favorites starts with, empty until the person fills them in. */
 export const defaultFavorites = (): FavoriteList[] => [
@@ -170,6 +173,18 @@ export const defaultFavorites = (): FavoriteList[] => [
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 const mapList = (d: Data, id: string, f: (l: FavoriteList) => FavoriteList): Data =>
   ({ ...d, favorites: d.favorites.map((l) => (l.id === id ? f(l) : l)) })
+const swap = <T,>(xs: T[], i: number, by: -1 | 1) => {
+  const j = i + by
+  if (i < 0 || j < 0 || j >= xs.length) return xs
+  const out = [...xs];
+  [out[i], out[j]] = [out[j], out[i]]
+  return out
+}
+/** Changes the items under one subtitle, or the ones with no subtitle when group is left out. */
+const mapItems = (d: Data, id: string, group: string | undefined, f: (items: string[]) => string[]): Data =>
+  mapList(d, id, (l) => group
+    ? { ...l, groups: (l.groups ?? []).map((g) => (g.id === group ? { ...g, items: f(g.items) } : g)) }
+    : { ...l, items: f(l.items) })
 
 /** Adds a new list, unless one already has that name. */
 export function addFavoriteList(d: Data, name: string): Data {
@@ -180,23 +195,33 @@ export function addFavoriteList(d: Data, name: string): Data {
 
 export const removeFavoriteList = (d: Data, id: string): Data => ({ ...d, favorites: d.favorites.filter((l) => l.id !== id) })
 
-/** Adds an item to the end of a list, skipping one that's already there. */
-export const addFavorite = (d: Data, id: string, name: string): Data => mapList(d, id, (l) => {
+/** Adds an item to the end of a list or subtitle, skipping one that's already there. */
+export const addFavorite = (d: Data, id: string, name: string, group?: string): Data => mapItems(d, id, group, (items) => {
   const n = name.trim()
-  return !n || l.items.some((x) => sameName(x, n)) ? l : { ...l, items: [...l.items, n] }
+  return !n || items.some((x) => sameName(x, n)) ? items : [...items, n]
 })
 
-export const removeFavorite = (d: Data, id: string, name: string): Data =>
-  mapList(d, id, (l) => ({ ...l, items: l.items.filter((x) => x !== name) }))
+export const removeFavorite = (d: Data, id: string, name: string, group?: string): Data =>
+  mapItems(d, id, group, (items) => items.filter((x) => x !== name))
 
 /** Moves an item one place up (-1) or down (+1), so the list can be put in order. */
-export const moveFavorite = (d: Data, id: string, name: string, by: -1 | 1): Data => mapList(d, id, (l) => {
-  const i = l.items.indexOf(name), j = i + by
-  if (i < 0 || j < 0 || j >= l.items.length) return l
-  const items = [...l.items];
-  [items[i], items[j]] = [items[j], items[i]]
-  return { ...l, items }
+export const moveFavorite = (d: Data, id: string, name: string, by: -1 | 1, group?: string): Data =>
+  mapItems(d, id, group, (items) => swap(items, items.indexOf(name), by))
+
+/** Adds a subtitle to a list, unless it already has one with that name. */
+export const addFavoriteGroup = (d: Data, id: string, name: string): Data => mapList(d, id, (l) => {
+  const n = name.trim(), groups = l.groups ?? []
+  return !n || groups.some((g) => sameName(g.name, n)) ? l : { ...l, groups: [...groups, { id: newId(), name: n, items: [] }] }
 })
+
+export const removeFavoriteGroup = (d: Data, id: string, group: string): Data =>
+  mapList(d, id, (l) => ({ ...l, groups: (l.groups ?? []).filter((g) => g.id !== group) }))
+
+export const moveFavoriteGroup = (d: Data, id: string, group: string, by: -1 | 1): Data =>
+  mapList(d, id, (l) => ({ ...l, groups: swap(l.groups ?? [], (l.groups ?? []).findIndex((g) => g.id === group), by) }))
+
+/** Everything in a list, subtitles included. */
+export const favoriteCount = (l: FavoriteList) => l.items.length + (l.groups ?? []).reduce((n, g) => n + g.items.length, 0)
 
 export const GOOD_TRACKER: Tracker = { id: 'good', name: 'Something Good', icon: 'sun', good: true }
 /** Categories that used to ship by default; dropped from saved data if never used. */

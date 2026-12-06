@@ -163,3 +163,8 @@ textarea.note { display: block; margin-top: 8px; min-height: 64px; field-sizing:
 .fav-item .x:disabled { opacity: .3; cursor: default; }
 .favorites-page .chip.plus { border-color: var(--favs); color: var(--favs); }
 .favorites-page .primary { background: var(--favs); }
+.chip.plus.worded { gap: 6px; padding: 0 14px 0 10px; }
+.fav-sub { font-weight: 600; }
+.fav-group-head { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
+.fav-group-head h2 { flex: 1; margin: 0 0 6px; }
+.fav-group-head .x:disabled { opacity: .3; cursor: default; }

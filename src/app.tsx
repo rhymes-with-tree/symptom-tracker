@@ -426,11 +426,10 @@ function SenseScreen({ data, id, update, onBack }: { data: Data; id: string; upd
   const [editing, setEditing] = useState(false)
   const sense = SENSES.find((s) => s.id === id)
   if (!sense) return null
-  const hasMine = data.senses.some((x) => x.sense === id && x.mine)
   return (
     <main class="app senses-page">
       <Header title={sense.name} onBack={onBack}
-        right={hasMine && <button class="link" onClick={() => setEditing(!editing)}>{editing ? 'Done' : 'Edit'}</button>} />
+        right={<button class="link" onClick={() => setEditing(!editing)}>{editing ? 'Done' : 'Edit'}</button>} />
       {sense.groups.map((g) => (
         <section key={g.name}>
           {g.name && <h2>{g.name}</h2>}
@@ -441,9 +440,11 @@ function SenseScreen({ data, id, update, onBack }: { data: Data; id: string; upd
             return (
               <div class="item sense-item" key={name}>
                 <span class="item-name">{name}</span>
+                {!editing && <>
                 <button class="pref like" aria-pressed={pref === 'like'} aria-label={`Like ${name}`} onClick={() => toggle('like')}>Like</button>
                 <button class="pref dislike" aria-pressed={pref === 'dislike'} aria-label={`Dislike ${name}`} onClick={() => toggle('dislike')}>Dislike</button>
-                {editing && mine && <button class="x" aria-label={`Remove ${name}`} onClick={() => update(removeSenseItem(data, id, g.name, name))}>×</button>}
+                </>}
+                {editing && <button class="x" aria-label={`Remove ${name}`} onClick={() => update(removeSenseItem(data, id, g.name, name, !mine))}>×</button>}
               </div>
             )
           })}

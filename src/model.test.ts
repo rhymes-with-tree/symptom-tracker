@@ -141,3 +141,17 @@ describe('senses', () => {
     expect(upgrade(old as typeof d).senses).toEqual([])
   })
 })
+
+describe('deleting sense items', () => {
+  it('hides a starter item, and adding it back brings it back', async () => {
+    const { defaultData, addSenseItem, removeSenseItem, senseGroupItems } = await import('./model')
+    let d = defaultData()
+    d = removeSenseItem(d, 'sound', '', 'Quiet', true)
+    expect(senseGroupItems(d, 'sound', '', ['Quiet', 'Echoes'])).toEqual(['Echoes'])
+    d = addSenseItem(d, 'sound', '', 'quiet')
+    expect(senseGroupItems(d, 'sound', '', ['Quiet', 'Echoes'])).toEqual(['Quiet', 'Echoes'])
+    d = addSenseItem(d, 'sound', '', 'Rain')
+    d = removeSenseItem(d, 'sound', '', 'Rain', false)
+    expect(d.senses).toEqual([])
+  })
+})

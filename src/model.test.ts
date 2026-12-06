@@ -88,7 +88,7 @@ describe('examples', () => {
 
 describe('upgrading saved categories', () => {
   const old = (extra: Partial<Data> = {}): Data => ({
-    version: 1, entries: [], patterns: [], senses: [], introDone: true,
+    version: 1, entries: [], patterns: [], senses: [], favorites: [], introDone: true,
     trackers: [
       { id: 'migraine', name: 'Migraine', icon: 'bolt' },
       { id: 'arthritis', name: 'Arthritis Flare', icon: 'joint' },
@@ -153,5 +153,83 @@ describe('deleting sense items', () => {
     d = addSenseItem(d, 'sound', '', 'Rain')
     d = removeSenseItem(d, 'sound', '', 'Rain', false)
     expect(d.senses).toEqual([])
+  })
+})
+
+describe('favorites', () => {
+  it('starts with TV, music, movies and foods, and older saves get them too', async () => {
+    const { defaultData, upgrade } = await import('./model')
+    expect(defaultData().favorites.map((l) => l.name)).toEqual(['TV', 'Music', 'Movies', 'Foods'])
+    const { favorites: _, ...old } = defaultData()
+    expect(upgrade(old as Data).favorites.map((l) => l.id)).toEqual(['tv', 'music', 'movies', 'foods'])
+  })
+
+  it('adds, orders and removes items, skipping repeats', async () => {
+    const { defaultData, addFavorite, moveFavorite, removeFavorite } = await import('./model')
+    let d = defaultData()
+    d = addFavorite(d, 'music', ' Ólafur Arnalds ')
+    d = addFavorite(d, 'music', 'Nils Frahm')
+    d = addFavorite(d, 'music', 'nils frahm')
+    const items = (x: Data) => x.favorites.find((l) => l.id === 'music')!.items
+    expect(items(d)).toEqual(['Ólafur Arnalds', 'Nils Frahm'])
+    d = moveFavorite(d, 'music', 'Nils Frahm', -1)
+    expect(items(d)).toEqual(['Nils Frahm', 'Ólafur Arnalds'])
+    expect(moveFavorite(d, 'music', 'Nils Frahm', -1)).toEqual(d)
+    d = removeFavorite(d, 'music', 'Nils Frahm')
+    expect(items(d)).toEqual(['Ólafur Arnalds'])
+  })
+
+  it('adds and removes whole lists', async () => {
+    const { defaultData, addFavoriteList, removeFavoriteList } = await import('./model')
+    let d = addFavoriteList(defaultData(), 'Books')
+    expect(addFavoriteList(d, 'books')).toBe(d)
+    const books = d.favorites.at(-1)!
+    expect(books).toMatchObject({ name: 'Books', icon: 'star', items: [] })
+    d = removeFavoriteList(d, books.id)
+    expect(d.favorites.map((l) => l.name)).toEqual(['TV', 'Music', 'Movies', 'Foods'])
+  })
+})
+
+describe('favorite subtitles', () => {
+  it('keeps items under their own subtitle, ordered and counted with the rest', async () => {
+    const { defaultData, addFavorite, addFavoriteGroup, moveFavorite, moveFavoriteGroup, removeFavorite, removeFavoriteGroup, favoriteCount } = await import('./model')
+    let d = addFavoriteGroup(defaultData(), 'foods', 'Snacks')
+    d = addFavoriteGroup(d, 'foods', 'snacks')
+    d = addFavoriteGroup(d, 'foods', 'Comfort Food')
+    const foods = (x: Data) => x.favorites.find((l) => l.id === 'foods')!
+    const [snacks, comfort] = foods(d).groups!
+    d = addFavorite(d, 'foods', 'Popcorn', snacks.id)
+    d = addFavorite(d, 'foods', 'Pretzels', snacks.id)
+    d = addFavorite(d, 'foods', 'Popcorn', comfort.id)
+    d = addFavorite(d, 'foods', 'Pho')
+    expect(foods(d).items).toEqual(['Pho'])
+    expect(foods(d).groups!.map((g) => g.items)).toEqual([['Popcorn', 'Pretzels'], ['Popcorn']])
+    expect(favoriteCount(foods(d))).toBe(4)
+    d = moveFavorite(d, 'foods', 'Pretzels', -1, snacks.id)
+    d = removeFavorite(d, 'foods', 'Popcorn', comfort.id)
+    expect(foods(d).groups!.map((g) => g.items)).toEqual([['Pretzels', 'Popcorn'], []])
+    d = moveFavoriteGroup(d, 'foods', comfort.id, -1)
+    expect(foods(d).groups!.map((g) => g.name)).toEqual(['Comfort Food', 'Snacks'])
+    d = removeFavoriteGroup(d, 'foods', snacks.id)
+    expect(foods(d).groups!.map((g) => g.name)).toEqual(['Comfort Food'])
+  })
+})
+
+describe('renaming subtitles and moving items between them', () => {
+  it('renames unless the name is empty or taken, and moves items across', async () => {
+    const { defaultData, addFavorite, addFavoriteGroup, renameFavoriteGroup, moveFavoriteTo } = await import('./model')
+    let d = addFavoriteGroup(addFavoriteGroup(defaultData(), 'music', 'Artists'), 'music', 'Albums')
+    const music = (x: Data) => x.favorites.find((l) => l.id === 'music')!
+    const [artists, albums] = music(d).groups!
+    d = renameFavoriteGroup(d, 'music', artists.id, '  Bands ')
+    expect(renameFavoriteGroup(d, 'music', artists.id, ' ')).toEqual(d)
+    expect(renameFavoriteGroup(d, 'music', artists.id, 'albums')).toEqual(d)
+    expect(music(d).groups!.map((g) => g.name)).toEqual(['Bands', 'Albums'])
+    d = addFavorite(d, 'music', 'Hozier')
+    d = addFavorite(d, 'music', 'Hozier', albums.id)
+    d = moveFavoriteTo(d, 'music', 'Hozier', undefined, artists.id)
+    d = moveFavoriteTo(d, 'music', 'Hozier', albums.id, artists.id)
+    expect(music(d).items).toEqual([])
+    expect(music(d).groups!.map((g) => g.items)).toEqual([['Hozier'], []])
   })
 })

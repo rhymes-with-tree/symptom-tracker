@@ -10,6 +10,8 @@ For each event you log:
 
 **My Events** shows a timeline. **My Patterns** pulls out trigger → symptom links ("cold weather → stiff hands, 2 of 3 times") and what tends to help each symptom.
 
+**My Favorites** keeps lists of things you love: TV, music, movies and foods to start, plus any list you add. Add your own subtitles to sort a list into groups, and tap **Edit** to reorder, move or remove items, and to rename, reorder or remove subtitles.
+
 ## Privacy
 
 There is no server and no account. Everything is stored on the device in the browser's IndexedDB. Use **Backup and restore** on the home screen to save or load a JSON backup file.

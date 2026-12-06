@@ -24,13 +24,21 @@ export const SENSE_ICONS: Record<string, string> = {
   balance: 'M12 3v18 M5 21h14 M4 8h16 M4 8l-2.5 6h5z M20 8l-2.5 6h5z M12 3a1.5 1.5 0 1 0 0 .01',
   body: 'M12 2.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M12 7v7 M6 10l6-2 6 2 M12 14l-4 7 M12 14l4 7',
 }
+/** Icons for My Favorites only. */
+export const FAVORITE_ICONS: Record<string, string> = {
+  star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z',
+  tv: 'M4 7h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z M8 3l4 4 4-4',
+  music: 'M9 18V5l11-2v13 M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M17 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  food: 'M3 11h18a9 9 0 0 1-18 0z M8 7c0-1.5 1-2 1-3.5 M12 7c0-1.5 1-2 1-3.5 M16 7c0-1.5 1-2 1-3.5',
+  film: 'M4 4h16v16H4z M8 4v16 M16 4v16 M4 8h4 M4 12h4 M4 16h4 M16 8h4 M16 12h4 M16 16h4',
+}
 export const ICON_NAMES = Object.keys(ICONS)
 
 export function Icon({ name, size = 24, stroke = 1.75 }: { name: string; size?: number; stroke?: number }) {
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" fill="none" stroke="currentColor"
       stroke-width={stroke} stroke-linecap="round" stroke-linejoin="round">
-      <path d={ICONS[name] ?? SENSE_ICONS[name] ?? ICONS.question} />
+      <path d={ICONS[name] ?? SENSE_ICONS[name] ?? FAVORITE_ICONS[name] ?? ICONS.question} />
     </svg>
   )
 }

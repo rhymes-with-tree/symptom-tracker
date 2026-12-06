@@ -1,7 +1,7 @@
 import { Fragment } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import {
-  EFFECTS, SENSES, SEVERITIES, addSenseItem, cleanNotes, prefOf, removeSenseItem, senseGroupItems, setSensePref, effectLabel, severityLabel, effectPattern, evidence, hasExamples, newId, STARTERS, vocabulary, withoutExamples,
+  EFFECTS, SENSES, addFavorite, addFavoriteList, moveFavorite, removeFavorite, removeFavoriteList, addFavoriteGroup, moveFavoriteGroup, removeFavoriteGroup, renameFavoriteGroup, moveFavoriteTo, favoriteCount, type FavoriteList, type FavoriteGroup, SEVERITIES, addSenseItem, cleanNotes, prefOf, removeSenseItem, senseGroupItems, setSensePref, effectLabel, severityLabel, effectPattern, evidence, hasExamples, newId, STARTERS, vocabulary, withoutExamples,
   type Data, type Effect, type SensePref, type Entry, type NoteSection, type Pattern, type Severity, type Tracker,
 } from './model'
 import { exportFile, importFile, load, save } from './store'
@@ -14,6 +14,8 @@ type Screen =
   | { name: 'patterns' }
   | { name: 'senses' }
   | { name: 'sense'; id: string }
+  | { name: 'favorites' }
+  | { name: 'favorite'; id: string }
   | { name: 'addTracker' }
   | { name: 'backup' }
   | { name: 'notice'; entry: Entry }
@@ -65,6 +67,10 @@ export function App() {
       return <SensesScreen data={data} onBack={home} onOpen={(id) => setScreen({ name: 'sense', id })} />
     case 'sense':
       return <SenseScreen data={data} id={screen.id} update={update} onBack={() => setScreen({ name: 'senses' })} />
+    case 'favorites':
+      return <FavoritesScreen data={data} update={update} onBack={home} onOpen={(id) => setScreen({ name: 'favorite', id })} />
+    case 'favorite':
+      return <FavoriteScreen data={data} id={screen.id} update={update} onBack={() => setScreen({ name: 'favorites' })} />
     case 'notice':
       return (
         <NoticePattern entry={screen.entry} title={tracker(screen.entry.trackerId)?.name ?? 'Pattern'} good={tracker(screen.entry.trackerId)?.good}
@@ -186,6 +192,7 @@ function Home({ data, onPick, onUpdate, go, update }: {
         <button class="navbtn" onClick={() => go({ name: 'events' })}><Icon name="calendar" size={22} stroke={2} /> My Events</button>
         <button class="navbtn" onClick={() => go({ name: 'patterns' })}><Icon name="network" size={22} stroke={2} /> My Patterns</button>
         <button class="navbtn senses" onClick={() => go({ name: 'senses' })}><Icon name="eye" size={22} stroke={2} /> My Senses</button>
+        <button class="navbtn favorites" onClick={() => go({ name: 'favorites' })}><Icon name="star" size={22} stroke={2} /> My Favorites</button>
       </nav>
       <button class="link small" onClick={() => go({ name: 'backup' })}>Backup and restore</button>
     </main>
@@ -194,11 +201,15 @@ function Home({ data, onPick, onUpdate, go, update }: {
 
 const countFor = (d: Data, trackerId: string) => d.entries.filter((e) => e.trackerId === trackerId).length
 
-function Adder({ label, onAdd }: { label: string; onAdd: (name: string) => void }) {
+function Adder({ label, text, onAdd }: { label: string; text?: string; onAdd: (name: string) => void }) {
   const [open, setOpen] = useState(false)
   const [v, setV] = useState('')
   const submit = (ev: Event) => { ev.preventDefault(); if (v.trim()) onAdd(v.trim()); setV(''); setOpen(false) }
-  if (!open) return <button class="chip plus" aria-label={label} onClick={() => setOpen(true)}><Plus size={18} /></button>
+  if (!open) return (
+    <button class={`chip plus${text ? ' worded' : ''}`} aria-label={label} onClick={() => setOpen(true)}>
+      <Plus size={18} />{text && <span aria-hidden="true">{text}</span>}
+    </button>
+  )
   return (
     <form class="adder" onSubmit={submit}>
       <input aria-label={label} value={v} onInput={(e) => setV(e.currentTarget.value)} autoFocus />
@@ -453,6 +464,140 @@ function SenseScreen({ data, id, update, onBack }: { data: Data; id: string; upd
           </div>
         </section>
       ))}
+    </main>
+  )
+}
+
+function FavoritesScreen({ data, update, onBack, onOpen }: {
+  data: Data; update: (d: Data) => void; onBack: () => void; onOpen: (id: string) => void
+}) {
+  const [editing, setEditing] = useState(false)
+  const [confirm, setConfirm] = useState<FavoriteList | null>(null)
+  const remove = (l: FavoriteList) => { update(removeFavoriteList(data, l.id)); setConfirm(null) }
+  return (
+    <main class="app favorites-page">
+      <Header title="Favorites" onBack={onBack}
+        right={<button class="link" onClick={() => { setEditing(!editing); setConfirm(null) }}>{editing ? 'Done' : 'Edit'}</button>} />
+      {confirm && (
+        <div class="panel" role="alert">
+          <p>Remove the {confirm.name} list and its {favoriteCount(confirm)} favorites? This can't be undone.</p>
+          <div class="row">
+            <button class="primary" onClick={() => remove(confirm)}>Remove</button>
+            <button class="secondary" onClick={() => setConfirm(null)}>Keep it</button>
+          </div>
+        </div>
+      )}
+      {data.favorites.map((l) => {
+        const groups = (l.groups ?? []).filter((g) => g.items.length)
+        return (
+          <article class="event fav" key={l.id}>
+            <div class="fav-head">
+              <button class="sense-open" onClick={() => onOpen(l.id)}>
+                <span class="sense-name"><span class="fav-icon"><Icon name={l.icon} size={24} /></span><strong>{l.name}</strong></span>
+                {!editing && <span class="chev" aria-hidden="true">›</span>}
+              </button>
+              {editing && <button class="x" aria-label={`Remove the ${l.name} list`}
+                onClick={() => (favoriteCount(l) ? setConfirm(l) : remove(l))}>×</button>}
+            </div>
+            {l.items.length > 0 && <p>{l.items.join(', ')}</p>}
+            {groups.map((g) => <p key={g.id}><span class="fav-sub">{g.name}:</span> {g.items.join(', ')}</p>)}
+            {!favoriteCount(l) && <p class="hint">Nothing here yet</p>}
+          </article>
+        )
+      })}
+      <div class="chips">
+        <Adder label="Add a list" text="list" onAdd={(n) => update(addFavoriteList(data, n))} />
+      </div>
+    </main>
+  )
+}
+
+function FavoriteItems({ data, list, group, editing, update }: {
+  data: Data; list: FavoriteList; group?: FavoriteGroup; editing: boolean; update: (d: Data) => void
+}) {
+  const items = group ? group.items : list.items
+  const where = group?.name ?? list.name
+  return (
+    <>
+      {items.map((name, i) => (
+        <div class="item fav-item" key={name}>
+          <span class="item-name">{name}</span>
+          {editing && <>
+            {(list.groups ?? []).length > 0 && (
+              <select class="fav-move" aria-label={`Move ${name} to another subtitle`} value="move"
+                onChange={(ev) => update(moveFavoriteTo(data, list.id, name, group?.id, ev.currentTarget.value === 'none' ? undefined : ev.currentTarget.value))}>
+                <option value="move" disabled hidden>Move</option>
+                {group && <option value="none">No subtitle</option>}
+                {(list.groups ?? []).filter((g) => g.id !== group?.id).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+              </select>
+            )}
+            <button class="x" aria-label={`Move ${name} up`} disabled={i === 0} onClick={() => update(moveFavorite(data, list.id, name, -1, group?.id))}>↑</button>
+            <button class="x" aria-label={`Move ${name} down`} disabled={i === items.length - 1} onClick={() => update(moveFavorite(data, list.id, name, 1, group?.id))}>↓</button>
+            <button class="x" aria-label={`Remove ${name}`} onClick={() => update(removeFavorite(data, list.id, name, group?.id))}>×</button>
+          </>}
+        </div>
+      ))}
+      {!editing && <div class="chips">
+        <Adder label={`Add to ${where}`} onAdd={(n) => update(addFavorite(data, list.id, n, group?.id))} />
+      </div>}
+    </>
+  )
+}
+
+/** A subtitle's name as a text box while editing; the new name is kept when you leave the box or press Enter. */
+function GroupName({ name, onRename }: { name: string; onRename: (name: string) => void }) {
+  const [v, setV] = useState(name)
+  const commit = () => { if (v.trim() && v.trim() !== name) onRename(v); setV(name) }
+  return (
+    <input class="fav-rename" aria-label={`Rename ${name}`} value={v} onInput={(ev) => setV(ev.currentTarget.value)}
+      onBlur={commit} onKeyDown={(ev) => { if (ev.key === 'Enter') ev.currentTarget.blur() }} />
+  )
+}
+
+function FavoriteScreen({ data, id, update, onBack }: { data: Data; id: string; update: (d: Data) => void; onBack: () => void }) {
+  const [editing, setEditing] = useState(false)
+  const [confirm, setConfirm] = useState<FavoriteGroup | null>(null)
+  const list = data.favorites.find((l) => l.id === id)
+  if (!list) return null
+  const groups = list.groups ?? []
+  const removeGroup = (g: FavoriteGroup) => { update(removeFavoriteGroup(data, id, g.id)); setConfirm(null) }
+  return (
+    <main class="app favorites-page">
+      <Header title={list.name} onBack={onBack}
+        right={(favoriteCount(list) > 0 || groups.length > 0) &&
+          <button class="link" onClick={() => { setEditing(!editing); setConfirm(null) }}>{editing ? 'Done' : 'Edit'}</button>} />
+      {editing && groups.length > 0 && <p class="hint">Tap a subtitle to rename it. Use Move to put an item under another subtitle.</p>}
+      {!favoriteCount(list) && !groups.length && <p class="hint">Add the {list.name.toLowerCase()} you love, comfort picks and old favorites alike. Use a subtitle to sort them into groups.</p>}
+      {confirm && (
+        <div class="panel" role="alert">
+          <p>Remove {confirm.name} and its {confirm.items.length} favorites? This can't be undone.</p>
+          <div class="row">
+            <button class="primary" onClick={() => removeGroup(confirm)}>Remove</button>
+            <button class="secondary" onClick={() => setConfirm(null)}>Keep it</button>
+          </div>
+        </div>
+      )}
+      {(list.items.length > 0 || !editing) && (
+        <section><FavoriteItems data={data} list={list} editing={editing} update={update} /></section>
+      )}
+      {groups.map((g, i) => (
+        <section key={g.id}>
+          <div class="fav-group-head">
+            {editing
+              ? <GroupName key={g.name} name={g.name} onRename={(n) => update(renameFavoriteGroup(data, id, g.id, n))} />
+              : <h2>{g.name}</h2>}
+            {editing && <>
+              <button class="x" aria-label={`Move ${g.name} up`} disabled={i === 0} onClick={() => update(moveFavoriteGroup(data, id, g.id, -1))}>↑</button>
+              <button class="x" aria-label={`Move ${g.name} down`} disabled={i === groups.length - 1} onClick={() => update(moveFavoriteGroup(data, id, g.id, 1))}>↓</button>
+              <button class="x" aria-label={`Remove ${g.name}`} onClick={() => (g.items.length ? setConfirm(g) : removeGroup(g))}>×</button>
+            </>}
+          </div>
+          <FavoriteItems data={data} list={list} group={g} editing={editing} update={update} />
+        </section>
+      ))}
+      {!editing && <div class="chips">
+        <Adder label={`Add a subtitle to ${list.name}`} text="subtitle" onAdd={(n) => update(addFavoriteGroup(data, id, n))} />
+      </div>}
     </main>
   )
 }

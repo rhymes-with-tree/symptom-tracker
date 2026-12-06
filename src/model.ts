@@ -75,6 +75,8 @@ export interface Data {
   patterns: Pattern[]
   /** Likes, dislikes and added items on My Senses. */
   senses: SenseItem[]
+  /** Lists on My Favorites: TV, music, movies, foods and any the person adds. */
+  favorites: FavoriteList[]
   /** Set once the first-time note about the examples is closed. */
   introDone?: boolean
   /** Set once the default good-things category has been offered, so removing it sticks. */
@@ -155,6 +157,85 @@ export function removeSenseItem(d: Data, sense: string, group: string, name: str
   return { ...d, senses: starter ? [...rest, { sense, group, name, hidden: true }] : rest }
 }
 
+/** A subtitle inside a favorites list, with its own items. */
+export interface FavoriteGroup { id: string; name: string; items: string[] }
+/** A favorites list: items with no subtitle first, then any subtitled groups. */
+export interface FavoriteList { id: string; name: string; icon: string; items: string[]; groups?: FavoriteGroup[] }
+
+/** The lists My Favorites starts with, empty until the person fills them in. */
+export const defaultFavorites = (): FavoriteList[] => [
+  { id: 'tv', name: 'TV', icon: 'tv', items: [] },
+  { id: 'music', name: 'Music', icon: 'music', items: [] },
+  { id: 'movies', name: 'Movies', icon: 'film', items: [] },
+  { id: 'foods', name: 'Foods', icon: 'food', items: [] },
+]
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+const mapList = (d: Data, id: string, f: (l: FavoriteList) => FavoriteList): Data =>
+  ({ ...d, favorites: d.favorites.map((l) => (l.id === id ? f(l) : l)) })
+const swap = <T,>(xs: T[], i: number, by: -1 | 1) => {
+  const j = i + by
+  if (i < 0 || j < 0 || j >= xs.length) return xs
+  const out = [...xs];
+  [out[i], out[j]] = [out[j], out[i]]
+  return out
+}
+/** Changes the items under one subtitle, or the ones with no subtitle when group is left out. */
+const mapItems = (d: Data, id: string, group: string | undefined, f: (items: string[]) => string[]): Data =>
+  mapList(d, id, (l) => group
+    ? { ...l, groups: (l.groups ?? []).map((g) => (g.id === group ? { ...g, items: f(g.items) } : g)) }
+    : { ...l, items: f(l.items) })
+
+/** Adds a new list, unless one already has that name. */
+export function addFavoriteList(d: Data, name: string): Data {
+  const n = name.trim()
+  if (!n || d.favorites.some((l) => sameName(l.name, n))) return d
+  return { ...d, favorites: [...d.favorites, { id: newId(), name: n, icon: 'star', items: [] }] }
+}
+
+export const removeFavoriteList = (d: Data, id: string): Data => ({ ...d, favorites: d.favorites.filter((l) => l.id !== id) })
+
+/** Adds an item to the end of a list or subtitle, skipping one that's already there. */
+export const addFavorite = (d: Data, id: string, name: string, group?: string): Data => mapItems(d, id, group, (items) => {
+  const n = name.trim()
+  return !n || items.some((x) => sameName(x, n)) ? items : [...items, n]
+})
+
+export const removeFavorite = (d: Data, id: string, name: string, group?: string): Data =>
+  mapItems(d, id, group, (items) => items.filter((x) => x !== name))
+
+/** Moves an item one place up (-1) or down (+1), so the list can be put in order. */
+export const moveFavorite = (d: Data, id: string, name: string, by: -1 | 1, group?: string): Data =>
+  mapItems(d, id, group, (items) => swap(items, items.indexOf(name), by))
+
+/** Adds a subtitle to a list, unless it already has one with that name. */
+export const addFavoriteGroup = (d: Data, id: string, name: string): Data => mapList(d, id, (l) => {
+  const n = name.trim(), groups = l.groups ?? []
+  return !n || groups.some((g) => sameName(g.name, n)) ? l : { ...l, groups: [...groups, { id: newId(), name: n, items: [] }] }
+})
+
+/** Renames a subtitle, unless the new name is empty or another subtitle has it. */
+export const renameFavoriteGroup = (d: Data, id: string, group: string, name: string): Data => mapList(d, id, (l) => {
+  const n = name.trim(), groups = l.groups ?? []
+  if (!n || groups.some((g) => g.id !== group && sameName(g.name, n))) return l
+  return { ...l, groups: groups.map((g) => (g.id === group ? { ...g, name: n } : g)) }
+})
+
+/** Moves an item to the end of another subtitle (or to no subtitle), without doubling it up there. */
+export function moveFavoriteTo(d: Data, id: string, name: string, from: string | undefined, to: string | undefined): Data {
+  if (from === to) return d
+  return addFavorite(removeFavorite(d, id, name, from), id, name, to)
+}
+
+export const removeFavoriteGroup = (d: Data, id: string, group: string): Data =>
+  mapList(d, id, (l) => ({ ...l, groups: (l.groups ?? []).filter((g) => g.id !== group) }))
+
+export const moveFavoriteGroup = (d: Data, id: string, group: string, by: -1 | 1): Data =>
+  mapList(d, id, (l) => ({ ...l, groups: swap(l.groups ?? [], (l.groups ?? []).findIndex((g) => g.id === group), by) }))
+
+/** Everything in a list, subtitles included. */
+export const favoriteCount = (l: FavoriteList) => l.items.length + (l.groups ?? []).reduce((n, g) => n + g.items.length, 0)
+
 export const GOOD_TRACKER: Tracker = { id: 'good', name: 'Something Good', icon: 'sun', good: true }
 /** Categories that used to ship by default; dropped from saved data if never used. */
 const RETIRED_DEFAULTS = ['arthritis', 'ocd']
@@ -178,6 +259,7 @@ export const defaultData = (): Data => ({
   entries: [],
   patterns: [],
   senses: [],
+  favorites: defaultFavorites(),
 })
 
 export interface Starters { triggers: string[]; symptoms: string[]; tried: string[] }
@@ -277,6 +359,7 @@ export function isData(x: unknown): x is Data {
 export function upgrade(d: Data): Data {
   let out: Data = Array.isArray(d.patterns) ? d : { ...d, patterns: [] }
   if (!Array.isArray(out.senses)) out = { ...out, senses: [] }
+  if (!Array.isArray(out.favorites)) out = { ...out, favorites: defaultFavorites() }
   const used = (id: string) => out.entries.some((e) => e.trackerId === id) || out.patterns.some((p) => p.trackerId === id)
   const trackers = out.trackers.filter((t) => !RETIRED_DEFAULTS.includes(t.id) || used(t.id))
   if (trackers.length !== out.trackers.length) out = { ...out, trackers }

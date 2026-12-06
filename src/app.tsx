@@ -1,7 +1,8 @@
+import { Fragment } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import {
-  EFFECTS, SEVERITIES, effectLabel, severityLabel, effectPattern, evidence, hasExamples, newId, STARTERS, vocabulary, withoutExamples,
-  type Data, type Effect, type Entry, type Pattern, type Severity, type Tracker,
+  EFFECTS, SEVERITIES, cleanNotes, effectLabel, severityLabel, effectPattern, evidence, hasExamples, newId, STARTERS, vocabulary, withoutExamples,
+  type Data, type Effect, type Entry, type NoteSection, type Pattern, type Severity, type Tracker,
 } from './model'
 import { exportFile, importFile, load, save } from './store'
 import { ICON_NAMES, Icon, Plus } from './icons'
@@ -37,7 +38,7 @@ export function App() {
   const editLog = (e: Entry) => setScreen({ name: 'log', isNew: false, entry: structuredClone(e) })
   const saveEntry = (e: Entry) => {
     const rest = data.entries.filter((x) => x.id !== e.id)
-    update({ ...data, entries: [...rest, e].sort((a, b) => b.at.localeCompare(a.at)) })
+    update({ ...data, entries: [...rest, cleanNotes(e)].sort((a, b) => b.at.localeCompare(a.at)) })
     home()
   }
   const deleteEntry = (id: string) => { update({ ...data, entries: data.entries.filter((x) => x.id !== id) }); home() }
@@ -200,6 +201,16 @@ function Adder({ label, onAdd }: { label: string; onAdd: (name: string) => void 
   )
 }
 
+/** An optional free-text note under a log section: closed until wanted, open once it has text. */
+function SectionNote({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(!!value)
+  if (!open) return <button class="link small note-toggle" onClick={() => setOpen(true)}>+ note</button>
+  return (
+    <textarea class="note" aria-label={label} value={value} rows={2} autoFocus={!value}
+      onInput={(ev) => onChange(ev.currentTarget.value)} />
+  )
+}
+
 function LogScreen({ data, initial, isNew, onSave, onDelete, onBack, onAddTracker }: {
   data: Data; initial: Entry; isNew: boolean
   onSave: (e: Entry) => void; onDelete: (id: string) => void; onBack: () => void; onAddTracker: (t: Tracker) => void
@@ -228,6 +239,9 @@ function LogScreen({ data, initial, isNew, onSave, onDelete, onBack, onAddTracke
   const triedNames = e.tried.map((s) => s.name)
   const addSymptom = (name: string) => !has(symptomNames, name) && setE({ ...e, symptoms: [...e.symptoms, { name, severity: 'mild' }] })
   const addTried = (name: string) => !has(triedNames, name) && setE({ ...e, tried: [...e.tried, { name, effect: 'some' }] })
+  const note = (k: NoteSection, label: string) => (
+    <SectionNote label={label} value={e.notes?.[k] ?? ''} onChange={(v) => setE({ ...e, notes: { ...e.notes, [k]: v } })} />
+  )
   const lastSeverity = (name: string) => {
     const prev = data.entries.find((x) => x.id !== e.id && x.trackerId === e.trackerId && x.symptoms.some((s) => s.name.toLowerCase() === name.toLowerCase()))
     return prev?.symptoms.find((s) => s.name.toLowerCase() === name.toLowerCase())?.severity
@@ -242,6 +256,7 @@ function LogScreen({ data, initial, isNew, onSave, onDelete, onBack, onAddTracke
           ))}
           <Adder label={good ? 'Add context' : 'Add something that led up to it'} onAdd={(t) => !has(e.triggers, t) && setE({ ...e, triggers: [...e.triggers, t] })} />
         </div>
+        {note('triggers', good ? 'Context note' : 'What led up to it note')}
       </section>
   )
   const symptomsSection = (
@@ -269,6 +284,7 @@ function LogScreen({ data, initial, isNew, onSave, onDelete, onBack, onAddTracke
           ))}
           <Adder label={good ? 'Add what it led to' : 'Add a symptom'} onAdd={addSymptom} />
         </div>
+        {note('symptoms', good ? 'What it led to note' : 'Symptoms note')}
       </section>
   )
 
@@ -323,6 +339,7 @@ function LogScreen({ data, initial, isNew, onSave, onDelete, onBack, onAddTracke
           ))}
           <Adder label="Add something you tried" onAdd={addTried} />
         </div>
+        {note('tried', 'What you tried note')}
       </section>}
 
       <div class="row bottom">
@@ -354,10 +371,18 @@ function Events({ data, only, onEdit, onNotice, onClear, onBack }: {
               <span><strong>{t?.name ?? 'Event'}</strong> <button class="link small" onClick={() => onEdit(e)}>edit</button></span>
               <span class="muted">{fmtDate(e.at)}</span>
             </div>
-            {e.triggers.length > 0 && <p>{e.triggers.map(lc).join(', ')}</p>}
-            {e.symptoms.length > 0 && <><Arrow /><p>{e.symptoms.map((s) => `${lc(s.name)} (${severityLabel(s.severity, t?.good)})`).join(', ')}</p></>}
-            {e.tried.length > 0 && <><Arrow /><p>{e.tried.map((s) => `${lc(s.name)} ${effectLabel(s.effect)}`).join(', ')}</p></>}
-            {e.note && <p class="muted">{e.note}</p>}
+            {[
+              { k: 'triggers' as const, text: e.triggers.map(lc).join(', ') },
+              { k: 'symptoms' as const, text: e.symptoms.map((s) => `${lc(s.name)} (${severityLabel(s.severity, t?.good)})`).join(', ') },
+              { k: 'tried' as const, text: e.tried.map((s) => `${lc(s.name)} ${effectLabel(s.effect)}`).join(', ') },
+            ].filter((x) => x.text || e.notes?.[x.k]).map((x, i) => (
+              <Fragment key={x.k}>
+                {i > 0 && <Arrow />}
+                {x.text && <p>{x.text}</p>}
+                {e.notes?.[x.k] && <p class="event-note">{e.notes[x.k]}</p>}
+              </Fragment>
+            ))}
+            {e.note && <p class="event-note">{e.note}</p>}
             {(e.symptoms.length > 0) && (
               <button class="pill notice" onClick={() => onNotice(e)}>Notice a Pattern?</button>
             )}

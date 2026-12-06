@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultData, effectLabel, effectPattern, evidence, isData, upgrade, vocabulary, type Data, type Entry } from './model'
+import { cleanNotes, defaultData, effectLabel, effectPattern, evidence, isData, upgrade, vocabulary, type Data, type Entry } from './model'
 
 const entry = (p: Partial<Entry>): Entry => ({
   id: Math.random().toString(), trackerId: 'arthritis', at: '2026-09-24T10:00:00Z', triggers: [], symptoms: [], tried: [], ...p,
@@ -113,5 +113,14 @@ describe('upgrading saved categories', () => {
     const { severityLabel } = await import('./model')
     expect(severityLabel('severe', true)).toBe('a lot')
     expect(severityLabel('severe')).toBe('severe')
+  })
+})
+
+describe('section notes', () => {
+  it('trims notes and drops empty ones', () => {
+    const e = { id: 'a', trackerId: 'migraine', at: '', triggers: [], symptoms: [], tried: [],
+      notes: { symptoms: '  worse on the left side  ', triggers: '   ', tried: '' } }
+    expect(cleanNotes(e).notes).toEqual({ symptoms: 'worse on the left side' })
+    expect('notes' in cleanNotes({ ...e, notes: { triggers: ' ' } })).toBe(false)
   })
 })

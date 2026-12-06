@@ -85,7 +85,7 @@ export interface Data {
 
 export type SensePref = 'like' | 'dislike'
 /** One thing in a sense list that the person marked or added. Untouched starter items aren't stored. */
-export interface SenseItem { sense: string; group: string; name: string; pref?: SensePref; mine?: boolean }
+export interface SenseItem { sense: string; group: string; name: string; pref?: SensePref; mine?: boolean; /** A starter item the person deleted. */ hidden?: boolean }
 
 export interface Sense { id: string; name: string; icon: string; groups: { name: string; items: string[] }[] }
 
@@ -125,8 +125,10 @@ const sameItem = (a: SenseItem, b: { sense: string; group: string; name: string 
 
 /** Everything in one group of a sense: the starter items, then the person's own. */
 export function senseGroupItems(d: Data, sense: string, group: string, starters: string[]) {
-  const mine = d.senses.filter((x) => x.sense === sense && x.group === group && x.mine && !starters.some((s) => s.toLowerCase() === x.name.toLowerCase()))
-  return [...starters, ...mine.map((x) => x.name)]
+  const here = d.senses.filter((x) => x.sense === sense && x.group === group)
+  const hidden = (n: string) => here.some((x) => x.hidden && x.name.toLowerCase() === n.toLowerCase())
+  const mine = here.filter((x) => x.mine && !starters.some((s) => s.toLowerCase() === x.name.toLowerCase()))
+  return [...starters.filter((n) => !hidden(n)), ...mine.map((x) => x.name)]
 }
 
 export const prefOf = (d: Data, sense: string, group: string, name: string) =>
@@ -141,12 +143,17 @@ export function setSensePref(d: Data, sense: string, group: string, name: string
 }
 
 export function addSenseItem(d: Data, sense: string, group: string, name: string): Data {
-  if (d.senses.some((x) => sameItem(x, { sense, group, name }))) return d
+  const cur = d.senses.find((x) => sameItem(x, { sense, group, name }))
+  if (cur?.hidden) return { ...d, senses: d.senses.filter((x) => x !== cur) }
+  if (cur) return d
   return { ...d, senses: [...d.senses, { sense, group, name, mine: true }] }
 }
 
-export const removeSenseItem = (d: Data, sense: string, group: string, name: string): Data =>
-  ({ ...d, senses: d.senses.filter((x) => !sameItem(x, { sense, group, name })) })
+/** Deletes an item: your own items go away; starter items are remembered as hidden. */
+export function removeSenseItem(d: Data, sense: string, group: string, name: string, starter: boolean): Data {
+  const rest = d.senses.filter((x) => !sameItem(x, { sense, group, name }))
+  return { ...d, senses: starter ? [...rest, { sense, group, name, hidden: true }] : rest }
+}
 
 export const GOOD_TRACKER: Tracker = { id: 'good', name: 'Something Good', icon: 'sun', good: true }
 /** Categories that used to ship by default; dropped from saved data if never used. */

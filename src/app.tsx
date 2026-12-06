@@ -1,7 +1,7 @@
 import { Fragment } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import {
-  EFFECTS, SENSES, addFavorite, addFavoriteList, moveFavorite, removeFavorite, removeFavoriteList, addFavoriteGroup, moveFavoriteGroup, removeFavoriteGroup, favoriteCount, type FavoriteList, type FavoriteGroup, SEVERITIES, addSenseItem, cleanNotes, prefOf, removeSenseItem, senseGroupItems, setSensePref, effectLabel, severityLabel, effectPattern, evidence, hasExamples, newId, STARTERS, vocabulary, withoutExamples,
+  EFFECTS, SENSES, addFavorite, addFavoriteList, moveFavorite, removeFavorite, removeFavoriteList, addFavoriteGroup, moveFavoriteGroup, removeFavoriteGroup, renameFavoriteGroup, moveFavoriteTo, favoriteCount, type FavoriteList, type FavoriteGroup, SEVERITIES, addSenseItem, cleanNotes, prefOf, removeSenseItem, senseGroupItems, setSensePref, effectLabel, severityLabel, effectPattern, evidence, hasExamples, newId, STARTERS, vocabulary, withoutExamples,
   type Data, type Effect, type SensePref, type Entry, type NoteSection, type Pattern, type Severity, type Tracker,
 } from './model'
 import { exportFile, importFile, load, save } from './store'
@@ -523,6 +523,14 @@ function FavoriteItems({ data, list, group, editing, update }: {
         <div class="item fav-item" key={name}>
           <span class="item-name">{name}</span>
           {editing && <>
+            {(list.groups ?? []).length > 0 && (
+              <select class="fav-move" aria-label={`Move ${name} to another subtitle`} value="move"
+                onChange={(ev) => update(moveFavoriteTo(data, list.id, name, group?.id, ev.currentTarget.value === 'none' ? undefined : ev.currentTarget.value))}>
+                <option value="move" disabled hidden>Move</option>
+                {group && <option value="none">No subtitle</option>}
+                {(list.groups ?? []).filter((g) => g.id !== group?.id).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+              </select>
+            )}
             <button class="x" aria-label={`Move ${name} up`} disabled={i === 0} onClick={() => update(moveFavorite(data, list.id, name, -1, group?.id))}>↑</button>
             <button class="x" aria-label={`Move ${name} down`} disabled={i === items.length - 1} onClick={() => update(moveFavorite(data, list.id, name, 1, group?.id))}>↓</button>
             <button class="x" aria-label={`Remove ${name}`} onClick={() => update(removeFavorite(data, list.id, name, group?.id))}>×</button>
@@ -533,6 +541,16 @@ function FavoriteItems({ data, list, group, editing, update }: {
         <Adder label={`Add to ${where}`} onAdd={(n) => update(addFavorite(data, list.id, n, group?.id))} />
       </div>}
     </>
+  )
+}
+
+/** A subtitle's name as a text box while editing; the new name is kept when you leave the box or press Enter. */
+function GroupName({ name, onRename }: { name: string; onRename: (name: string) => void }) {
+  const [v, setV] = useState(name)
+  const commit = () => { if (v.trim() && v.trim() !== name) onRename(v); setV(name) }
+  return (
+    <input class="fav-rename" aria-label={`Rename ${name}`} value={v} onInput={(ev) => setV(ev.currentTarget.value)}
+      onBlur={commit} onKeyDown={(ev) => { if (ev.key === 'Enter') ev.currentTarget.blur() }} />
   )
 }
 
@@ -548,6 +566,7 @@ function FavoriteScreen({ data, id, update, onBack }: { data: Data; id: string; 
       <Header title={list.name} onBack={onBack}
         right={(favoriteCount(list) > 0 || groups.length > 0) &&
           <button class="link" onClick={() => { setEditing(!editing); setConfirm(null) }}>{editing ? 'Done' : 'Edit'}</button>} />
+      {editing && groups.length > 0 && <p class="hint">Tap a subtitle to rename it. Use Move to put an item under another subtitle.</p>}
       {!favoriteCount(list) && !groups.length && <p class="hint">Add the {list.name.toLowerCase()} you love, comfort picks and old favorites alike. Use a subtitle to sort them into groups.</p>}
       {confirm && (
         <div class="panel" role="alert">
@@ -564,7 +583,9 @@ function FavoriteScreen({ data, id, update, onBack }: { data: Data; id: string; 
       {groups.map((g, i) => (
         <section key={g.id}>
           <div class="fav-group-head">
-            <h2>{g.name}</h2>
+            {editing
+              ? <GroupName key={g.name} name={g.name} onRename={(n) => update(renameFavoriteGroup(data, id, g.id, n))} />
+              : <h2>{g.name}</h2>}
             {editing && <>
               <button class="x" aria-label={`Move ${g.name} up`} disabled={i === 0} onClick={() => update(moveFavoriteGroup(data, id, g.id, -1))}>↑</button>
               <button class="x" aria-label={`Move ${g.name} down`} disabled={i === groups.length - 1} onClick={() => update(moveFavoriteGroup(data, id, g.id, 1))}>↓</button>

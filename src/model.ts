@@ -214,6 +214,19 @@ export const addFavoriteGroup = (d: Data, id: string, name: string): Data => map
   return !n || groups.some((g) => sameName(g.name, n)) ? l : { ...l, groups: [...groups, { id: newId(), name: n, items: [] }] }
 })
 
+/** Renames a subtitle, unless the new name is empty or another subtitle has it. */
+export const renameFavoriteGroup = (d: Data, id: string, group: string, name: string): Data => mapList(d, id, (l) => {
+  const n = name.trim(), groups = l.groups ?? []
+  if (!n || groups.some((g) => g.id !== group && sameName(g.name, n))) return l
+  return { ...l, groups: groups.map((g) => (g.id === group ? { ...g, name: n } : g)) }
+})
+
+/** Moves an item to the end of another subtitle (or to no subtitle), without doubling it up there. */
+export function moveFavoriteTo(d: Data, id: string, name: string, from: string | undefined, to: string | undefined): Data {
+  if (from === to) return d
+  return addFavorite(removeFavorite(d, id, name, from), id, name, to)
+}
+
 export const removeFavoriteGroup = (d: Data, id: string, group: string): Data =>
   mapList(d, id, (l) => ({ ...l, groups: (l.groups ?? []).filter((g) => g.id !== group) }))
 

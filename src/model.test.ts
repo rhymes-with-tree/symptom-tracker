@@ -214,3 +214,22 @@ describe('favorite subtitles', () => {
     expect(foods(d).groups!.map((g) => g.name)).toEqual(['Comfort Food'])
   })
 })
+
+describe('renaming subtitles and moving items between them', () => {
+  it('renames unless the name is empty or taken, and moves items across', async () => {
+    const { defaultData, addFavorite, addFavoriteGroup, renameFavoriteGroup, moveFavoriteTo } = await import('./model')
+    let d = addFavoriteGroup(addFavoriteGroup(defaultData(), 'music', 'Artists'), 'music', 'Albums')
+    const music = (x: Data) => x.favorites.find((l) => l.id === 'music')!
+    const [artists, albums] = music(d).groups!
+    d = renameFavoriteGroup(d, 'music', artists.id, '  Bands ')
+    expect(renameFavoriteGroup(d, 'music', artists.id, ' ')).toEqual(d)
+    expect(renameFavoriteGroup(d, 'music', artists.id, 'albums')).toEqual(d)
+    expect(music(d).groups!.map((g) => g.name)).toEqual(['Bands', 'Albums'])
+    d = addFavorite(d, 'music', 'Hozier')
+    d = addFavorite(d, 'music', 'Hozier', albums.id)
+    d = moveFavoriteTo(d, 'music', 'Hozier', undefined, artists.id)
+    d = moveFavoriteTo(d, 'music', 'Hozier', albums.id, artists.id)
+    expect(music(d).items).toEqual([])
+    expect(music(d).groups!.map((g) => g.items)).toEqual([['Hozier'], []])
+  })
+})

@@ -168,3 +168,5 @@ textarea.note { display: block; margin-top: 8px; min-height: 64px; field-sizing:
 .fav-group-head { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
 .fav-group-head h2 { flex: 1; margin: 0 0 6px; }
 .fav-group-head .x:disabled { opacity: .3; cursor: default; }
+.fav-rename { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; border-color: var(--favs); margin-bottom: 6px; }
+.fav-move { flex: none; max-width: 92px; color: var(--ink2); }

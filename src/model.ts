@@ -75,6 +75,8 @@ export interface Data {
   patterns: Pattern[]
   /** Likes, dislikes and added items on My Senses. */
   senses: SenseItem[]
+  /** Lists on My Favorites: TV, music, movies and any the person adds. */
+  favorites: FavoriteList[]
   /** Set once the first-time note about the examples is closed. */
   introDone?: boolean
   /** Set once the default good-things category has been offered, so removing it sticks. */
@@ -155,6 +157,46 @@ export function removeSenseItem(d: Data, sense: string, group: string, name: str
   return { ...d, senses: starter ? [...rest, { sense, group, name, hidden: true }] : rest }
 }
 
+export interface FavoriteList { id: string; name: string; icon: string; items: string[] }
+
+/** The lists My Favorites starts with, empty until the person fills them in. */
+export const defaultFavorites = (): FavoriteList[] => [
+  { id: 'tv', name: 'TV', icon: 'tv', items: [] },
+  { id: 'music', name: 'Music', icon: 'music', items: [] },
+  { id: 'movies', name: 'Movies', icon: 'film', items: [] },
+]
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+const mapList = (d: Data, id: string, f: (l: FavoriteList) => FavoriteList): Data =>
+  ({ ...d, favorites: d.favorites.map((l) => (l.id === id ? f(l) : l)) })
+
+/** Adds a new list, unless one already has that name. */
+export function addFavoriteList(d: Data, name: string): Data {
+  const n = name.trim()
+  if (!n || d.favorites.some((l) => sameName(l.name, n))) return d
+  return { ...d, favorites: [...d.favorites, { id: newId(), name: n, icon: 'star', items: [] }] }
+}
+
+export const removeFavoriteList = (d: Data, id: string): Data => ({ ...d, favorites: d.favorites.filter((l) => l.id !== id) })
+
+/** Adds an item to the end of a list, skipping one that's already there. */
+export const addFavorite = (d: Data, id: string, name: string): Data => mapList(d, id, (l) => {
+  const n = name.trim()
+  return !n || l.items.some((x) => sameName(x, n)) ? l : { ...l, items: [...l.items, n] }
+})
+
+export const removeFavorite = (d: Data, id: string, name: string): Data =>
+  mapList(d, id, (l) => ({ ...l, items: l.items.filter((x) => x !== name) }))
+
+/** Moves an item one place up (-1) or down (+1), so the list can be put in order. */
+export const moveFavorite = (d: Data, id: string, name: string, by: -1 | 1): Data => mapList(d, id, (l) => {
+  const i = l.items.indexOf(name), j = i + by
+  if (i < 0 || j < 0 || j >= l.items.length) return l
+  const items = [...l.items];
+  [items[i], items[j]] = [items[j], items[i]]
+  return { ...l, items }
+})
+
 export const GOOD_TRACKER: Tracker = { id: 'good', name: 'Something Good', icon: 'sun', good: true }
 /** Categories that used to ship by default; dropped from saved data if never used. */
 const RETIRED_DEFAULTS = ['arthritis', 'ocd']
@@ -178,6 +220,7 @@ export const defaultData = (): Data => ({
   entries: [],
   patterns: [],
   senses: [],
+  favorites: defaultFavorites(),
 })
 
 export interface Starters { triggers: string[]; symptoms: string[]; tried: string[] }
@@ -277,6 +320,7 @@ export function isData(x: unknown): x is Data {
 export function upgrade(d: Data): Data {
   let out: Data = Array.isArray(d.patterns) ? d : { ...d, patterns: [] }
   if (!Array.isArray(out.senses)) out = { ...out, senses: [] }
+  if (!Array.isArray(out.favorites)) out = { ...out, favorites: defaultFavorites() }
   const used = (id: string) => out.entries.some((e) => e.trackerId === id) || out.patterns.some((p) => p.trackerId === id)
   const trackers = out.trackers.filter((t) => !RETIRED_DEFAULTS.includes(t.id) || used(t.id))
   if (trackers.length !== out.trackers.length) out = { ...out, trackers }

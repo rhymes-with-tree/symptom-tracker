@@ -4,6 +4,8 @@
   --line: #d5d8dc; --field: #fff;
   /* My Senses: dusty plum, the complement of the sage. */
   --senses: #806a8c; --senses-soft: #e9e3ec;
+  /* My Favorites: warm clay, beside the plum. */
+  --favs: #9a6450; --favs-soft: #f0e4dd;
   color-scheme: light;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: var(--ink); background: var(--bg);
@@ -14,6 +16,7 @@
     --ink: #f5f9fe; --ink2: #d5d8dc; --muted: #aeb3ba; --brand: #7b926a; --brand-ink: #c3d4b5; --soft: #4a5348; --on-brand: #fff;
     --line: #454a52; --field: #272b36; color-scheme: dark;
     --senses: #806a8c; --senses-soft: #4a4250;
+    --favs: #9a6450; --favs-soft: #52443e;
   }
 }
 * { box-sizing: border-box; }
@@ -130,7 +133,7 @@ textarea { width: 100%; padding: 10px; }
 textarea.note { display: block; margin-top: 8px; min-height: 64px; field-sizing: content; resize: vertical; border-color: var(--soft); background: var(--field); line-height: 1.4; }
 .event-note { font-size: 15px; color: var(--muted); white-space: pre-wrap; }
 /* My Senses: a third nav button across the full width, and its page in plum. */
-.navbtn.senses { grid-column: 1 / -1; background: var(--senses); }
+.navbtn.senses { background: var(--senses); }
 .senses-page :focus-visible { outline-color: var(--senses); }
 .sense { border-bottom-color: var(--senses-soft); }
 .sense-name { display: flex; align-items: center; gap: 10px; }
@@ -148,3 +151,15 @@ textarea.note { display: block; margin-top: 8px; min-height: 64px; field-sizing:
 .pref.dislike[aria-pressed='true'] { background: var(--nav); color: var(--on-nav); font-weight: 600; }
 .senses-page .chip.plus { border-color: var(--senses); color: var(--senses); }
 .senses-page .primary { background: var(--senses); }
+/* My Favorites: a nav button beside My Senses, and its pages in warm clay. */
+.navbtn.favorites { background: var(--favs); }
+.favorites-page :focus-visible { outline-color: var(--favs); }
+.fav { border-bottom-color: var(--favs-soft); gap: 4px; }
+.fav-head { display: flex; align-items: center; gap: 4px; }
+.fav-head .sense-open { flex: 1; }
+.fav-icon { color: var(--favs); display: flex; }
+.favorites-page .chev { color: var(--favs); }
+.fav-item { background: var(--favs-soft); padding-right: 4px; }
+.fav-item .x:disabled { opacity: .3; cursor: default; }
+.favorites-page .chip.plus { border-color: var(--favs); color: var(--favs); }
+.favorites-page .primary { background: var(--favs); }

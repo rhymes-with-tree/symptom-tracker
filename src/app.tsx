@@ -1,7 +1,7 @@
 import { Fragment } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import {
-  EFFECTS, SENSES, SEVERITIES, addSenseItem, cleanNotes, prefOf, removeSenseItem, senseGroupItems, setSensePref, effectLabel, severityLabel, effectPattern, evidence, hasExamples, newId, STARTERS, vocabulary, withoutExamples,
+  EFFECTS, SENSES, addFavorite, addFavoriteList, moveFavorite, removeFavorite, removeFavoriteList, type FavoriteList, SEVERITIES, addSenseItem, cleanNotes, prefOf, removeSenseItem, senseGroupItems, setSensePref, effectLabel, severityLabel, effectPattern, evidence, hasExamples, newId, STARTERS, vocabulary, withoutExamples,
   type Data, type Effect, type SensePref, type Entry, type NoteSection, type Pattern, type Severity, type Tracker,
 } from './model'
 import { exportFile, importFile, load, save } from './store'
@@ -14,6 +14,8 @@ type Screen =
   | { name: 'patterns' }
   | { name: 'senses' }
   | { name: 'sense'; id: string }
+  | { name: 'favorites' }
+  | { name: 'favorite'; id: string }
   | { name: 'addTracker' }
   | { name: 'backup' }
   | { name: 'notice'; entry: Entry }
@@ -65,6 +67,10 @@ export function App() {
       return <SensesScreen data={data} onBack={home} onOpen={(id) => setScreen({ name: 'sense', id })} />
     case 'sense':
       return <SenseScreen data={data} id={screen.id} update={update} onBack={() => setScreen({ name: 'senses' })} />
+    case 'favorites':
+      return <FavoritesScreen data={data} update={update} onBack={home} onOpen={(id) => setScreen({ name: 'favorite', id })} />
+    case 'favorite':
+      return <FavoriteScreen data={data} id={screen.id} update={update} onBack={() => setScreen({ name: 'favorites' })} />
     case 'notice':
       return (
         <NoticePattern entry={screen.entry} title={tracker(screen.entry.trackerId)?.name ?? 'Pattern'} good={tracker(screen.entry.trackerId)?.good}
@@ -186,6 +192,7 @@ function Home({ data, onPick, onUpdate, go, update }: {
         <button class="navbtn" onClick={() => go({ name: 'events' })}><Icon name="calendar" size={22} stroke={2} /> My Events</button>
         <button class="navbtn" onClick={() => go({ name: 'patterns' })}><Icon name="network" size={22} stroke={2} /> My Patterns</button>
         <button class="navbtn senses" onClick={() => go({ name: 'senses' })}><Icon name="eye" size={22} stroke={2} /> My Senses</button>
+        <button class="navbtn favorites" onClick={() => go({ name: 'favorites' })}><Icon name="star" size={22} stroke={2} /> My Favorites</button>
       </nav>
       <button class="link small" onClick={() => go({ name: 'backup' })}>Backup and restore</button>
     </main>
@@ -453,6 +460,74 @@ function SenseScreen({ data, id, update, onBack }: { data: Data; id: string; upd
           </div>
         </section>
       ))}
+    </main>
+  )
+}
+
+function FavoritesScreen({ data, update, onBack, onOpen }: {
+  data: Data; update: (d: Data) => void; onBack: () => void; onOpen: (id: string) => void
+}) {
+  const [editing, setEditing] = useState(false)
+  const [confirm, setConfirm] = useState<FavoriteList | null>(null)
+  const remove = (l: FavoriteList) => { update(removeFavoriteList(data, l.id)); setConfirm(null) }
+  return (
+    <main class="app favorites-page">
+      <Header title="Favorites" onBack={onBack}
+        right={<button class="link" onClick={() => { setEditing(!editing); setConfirm(null) }}>{editing ? 'Done' : 'Edit'}</button>} />
+      {confirm && (
+        <div class="panel" role="alert">
+          <p>Remove the {confirm.name} list and its {confirm.items.length} favorites? This can't be undone.</p>
+          <div class="row">
+            <button class="primary" onClick={() => remove(confirm)}>Remove</button>
+            <button class="secondary" onClick={() => setConfirm(null)}>Keep it</button>
+          </div>
+        </div>
+      )}
+      {data.favorites.map((l) => (
+        <article class="event fav" key={l.id}>
+          <div class="fav-head">
+            <button class="sense-open" onClick={() => onOpen(l.id)}>
+              <span class="sense-name"><span class="fav-icon"><Icon name={l.icon} size={24} /></span><strong>{l.name}</strong></span>
+              {!editing && <span class="chev" aria-hidden="true">›</span>}
+            </button>
+            {editing && <button class="x" aria-label={`Remove the ${l.name} list`}
+              onClick={() => (l.items.length ? setConfirm(l) : remove(l))}>×</button>}
+          </div>
+          {l.items.length > 0 ? <p>{l.items.join(', ')}</p> : <p class="hint">Nothing here yet</p>}
+        </article>
+      ))}
+      <div class="chips">
+        <Adder label="Add a list" onAdd={(n) => update(addFavoriteList(data, n))} />
+      </div>
+    </main>
+  )
+}
+
+function FavoriteScreen({ data, id, update, onBack }: { data: Data; id: string; update: (d: Data) => void; onBack: () => void }) {
+  const [editing, setEditing] = useState(false)
+  const list = data.favorites.find((l) => l.id === id)
+  if (!list) return null
+  const last = list.items.length - 1
+  return (
+    <main class="app favorites-page">
+      <Header title={list.name} onBack={onBack}
+        right={list.items.length > 0 && <button class="link" onClick={() => setEditing(!editing)}>{editing ? 'Done' : 'Edit'}</button>} />
+      {list.items.length === 0 && <p class="hint">Add the {list.name.toLowerCase()} you love, comfort picks and old favorites alike.</p>}
+      <section>
+        {list.items.map((name, i) => (
+          <div class="item fav-item" key={name}>
+            <span class="item-name">{name}</span>
+            {editing && <>
+              <button class="x" aria-label={`Move ${name} up`} disabled={i === 0} onClick={() => update(moveFavorite(data, id, name, -1))}>↑</button>
+              <button class="x" aria-label={`Move ${name} down`} disabled={i === last} onClick={() => update(moveFavorite(data, id, name, 1))}>↓</button>
+              <button class="x" aria-label={`Remove ${name}`} onClick={() => update(removeFavorite(data, id, name))}>×</button>
+            </>}
+          </div>
+        ))}
+        <div class="chips">
+          <Adder label={`Add to ${list.name}`} onAdd={(n) => update(addFavorite(data, id, n))} />
+        </div>
+      </section>
     </main>
   )
 }

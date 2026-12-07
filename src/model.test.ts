@@ -281,3 +281,37 @@ describe('word support', () => {
     expect(d.words!.some((c) => c.id === id)).toBe(false)
   })
 })
+
+describe('category words', () => {
+  it('starts from past words then starters, and edits them in order', async () => {
+    const { trackerWords, addTrackerWord, moveTrackerWord, removeTrackerWord } = await import('./model')
+    let d = data([entry({ trackerId: 'migraine', triggers: ['Wine'] })])
+    expect(trackerWords(d, 'migraine').triggers).toEqual(['Wine', 'Poor Sleep', 'Bright Light', 'Skipped Meal', 'Stress'])
+    d = moveTrackerWord(d, 'migraine', 'triggers', 'Stress', -1)
+    d = removeTrackerWord(d, 'migraine', 'triggers', 'Wine')
+    d = addTrackerWord(d, 'migraine', 'triggers', 'stress')
+    d = addTrackerWord(d, 'migraine', 'triggers', 'Heat')
+    expect(trackerWords(d, 'migraine').triggers).toEqual(['Poor Sleep', 'Bright Light', 'Stress', 'Skipped Meal', 'Heat'])
+    expect(d.entries[0].triggers).toEqual(['Wine'])
+  })
+
+  it('rewords a word in past events and patterns, merging repeats', async () => {
+    const { trackerWords, renameTrackerWord } = await import('./model')
+    let d = data([entry({ trackerId: 'migraine', symptoms: [{ name: 'Nausea', severity: 'mild' }, { name: 'Queasy', severity: 'severe' }] })])
+    d = { ...d, patterns: [{ id: 'p', trackerId: 'migraine', kind: 'trigger', trigger: 'Stress', symptom: 'nausea' }] }
+    d = renameTrackerWord(d, 'migraine', 'symptoms', 'Nausea', 'Queasy')
+    expect(trackerWords(d, 'migraine').symptoms).toEqual(['Queasy', 'Headache', 'Light Sensitivity'])
+    expect(d.entries[0].symptoms).toEqual([{ name: 'Queasy', severity: 'mild' }])
+    expect(d.patterns[0]).toMatchObject({ symptom: 'Queasy' })
+  })
+
+  it('adds new words from a saved event once the list is edited, but not ones it already had', async () => {
+    const { trackerWords, removeTrackerWord, rememberWords } = await import('./model')
+    const old = entry({ trackerId: 'migraine', triggers: ['Wine'] })
+    let d = removeTrackerWord(data([old]), 'migraine', 'triggers', 'Wine')
+    const e = { ...old, triggers: ['Wine', 'Heat'] }
+    d = rememberWords(d, e, old)
+    expect(trackerWords(d, 'migraine').triggers).toContain('Heat')
+    expect(trackerWords(d, 'migraine').triggers).not.toContain('Wine')
+  })
+})

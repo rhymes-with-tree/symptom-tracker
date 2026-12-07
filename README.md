@@ -12,9 +12,11 @@ For each event you log:
 
 **My Favorites** keeps lists of things you love: TV, music, movies and foods to start, plus any list you add. Add your own subtitles to sort a list into groups, and tap **Edit** to reorder, move or remove items, and to rename, reorder or remove subtitles.
 
+**My Word Support** is a tap-to-pick word board for times when talking is hard, such as during a therapy session. Words are grouped into colored categories (answers, numbers, feelings, body sensations and more), each with a glyph. Tap words to pick them, then **Show big** to fill the screen with them so you can turn the phone or tablet toward someone. Tap **Edit** to reword, re-glyph, reorder or move words, add your own words and categories, rename or recolor categories, or put back the starter words.
+
 ## Privacy
 
-There is no server and no account. Everything is stored on the device in the browser's IndexedDB. Use **Backup and restore** on the home screen to save or load a JSON backup file.
+There is no server and no account. Everything is stored on the device in the browser's IndexedDB. Use **Backup and restore** on the home screen to save or load a JSON backup file. The glyphs on My Word Support use the Material Symbols font from Google Fonts, so that page asks Google for the font file (nothing you enter is sent); after the first load it's kept for offline use.
 
 ## Development
 

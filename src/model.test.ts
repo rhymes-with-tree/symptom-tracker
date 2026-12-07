@@ -233,3 +233,51 @@ describe('renaming subtitles and moving items between them', () => {
     expect(music(d).groups!.map((g) => g.items)).toEqual([['Hozier'], []])
   })
 })
+
+describe('word support', () => {
+  it('starts with the starter board, and older saves get it too', async () => {
+    const { defaultWords } = await import('./model')
+    expect(defaultData().words?.map((c) => c.name)).toEqual(defaultWords().map((c) => c.name))
+    const { words: _, ...old } = defaultData()
+    expect(upgrade(old as Data).words?.[0].name).toBe('Answers')
+  })
+
+  it('adds, edits, orders, moves and removes words, skipping repeats', async () => {
+    const { addWord, editWord, moveWord, moveWordTo, removeWord } = await import('./model')
+    let d = addWord(defaultData(), 'help', 'Break')
+    d = addWord(d, 'help', 'break')
+    const help = () => d.words!.find((c) => c.id === 'help')!
+    expect(help().words.map((w) => w.text)).toEqual(['Help', 'Break'])
+    const id = help().words[1].id
+    d = editWord(d, 'help', id, 'Pause', 'pan_tool')
+    expect(help().words[1]).toMatchObject({ text: 'Pause', glyph: 'pan_tool' })
+    d = editWord(d, 'help', id, '  ', '')
+    expect(help().words[1]).toMatchObject({ text: 'Pause', glyph: '' })
+    d = moveWord(d, 'help', id, -1)
+    expect(help().words[0].text).toBe('Pause')
+    d = moveWordTo(d, 'help', id, 'answers')
+    expect(help().words.map((w) => w.text)).toEqual(['Help'])
+    expect(d.words!.find((c) => c.id === 'answers')!.words.at(-1)!.text).toBe('Pause')
+    d = removeWord(d, 'answers', id)
+    expect(d.words!.find((c) => c.id === 'answers')!.words.some((w) => w.id === id)).toBe(false)
+  })
+
+  it('adds, renames, recolors, orders and removes categories', async () => {
+    const { addWordCategory, renameWordCategory, recolorWordCategory, moveWordCategory, removeWordCategory } = await import('./model')
+    let d = addWordCategory(defaultData(), 'Places')
+    d = addWordCategory(d, 'places')
+    const last = () => d.words!.at(-1)!
+    expect(d.words!.filter((c) => c.name.toLowerCase() === 'places')).toHaveLength(1)
+    d = renameWordCategory(d, last().id, 'Answers')
+    expect(last().name).toBe('Places')
+    d = renameWordCategory(d, last().id, 'Spaces')
+    d = recolorWordCategory(d, last().id, 'plum')
+    d = recolorWordCategory(d, last().id, 'not-a-color')
+    expect(last()).toMatchObject({ name: 'Spaces', color: 'plum' })
+    const id = last().id
+    d = moveWordCategory(d, id, -1)
+    expect(d.words!.at(-2)!.id).toBe(id)
+    d = removeWordCategory(d, id)
+    expect(d.words!.some((c) => c.id === id)).toBe(false)
+  })
+})

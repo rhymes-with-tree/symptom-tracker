@@ -1,8 +1,10 @@
 import { Fragment } from 'preact'
-import { useEffect, useMemo, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import {
   EFFECTS, SENSES, addFavorite, addFavoriteList, moveFavorite, removeFavorite, removeFavoriteList, addFavoriteGroup, moveFavoriteGroup, removeFavoriteGroup, renameFavoriteGroup, moveFavoriteTo, favoriteCount, type FavoriteList, type FavoriteGroup, SEVERITIES, addSenseItem, cleanNotes, prefOf, removeSenseItem, senseGroupItems, setSensePref, effectLabel, severityLabel, effectPattern, evidence, hasExamples, newId, STARTERS, vocabulary, withoutExamples,
   type Data, type Effect, type SensePref, type Entry, type NoteSection, type Pattern, type Severity, type Tracker,
+  WORD_COLORS, WORD_GLYPHS, addWord, addWordCategory, defaultWords, editWord, moveWord, moveWordCategory, moveWordTo, recolorWordCategory,
+  removeWord, removeWordCategory, renameWordCategory, type Word, type WordCategory,
 } from './model'
 import { exportFile, importFile, load, save } from './store'
 import { ICON_NAMES, Icon, Plus } from './icons'
@@ -16,6 +18,7 @@ type Screen =
   | { name: 'sense'; id: string }
   | { name: 'favorites' }
   | { name: 'favorite'; id: string }
+  | { name: 'words' }
   | { name: 'addTracker' }
   | { name: 'backup' }
   | { name: 'notice'; entry: Entry }
@@ -71,6 +74,8 @@ export function App() {
       return <FavoritesScreen data={data} update={update} onBack={home} onOpen={(id) => setScreen({ name: 'favorite', id })} />
     case 'favorite':
       return <FavoriteScreen data={data} id={screen.id} update={update} onBack={() => setScreen({ name: 'favorites' })} />
+    case 'words':
+      return <WordsScreen data={data} update={update} onBack={home} />
     case 'notice':
       return (
         <NoticePattern entry={screen.entry} title={tracker(screen.entry.trackerId)?.name ?? 'Pattern'} good={tracker(screen.entry.trackerId)?.good}
@@ -193,6 +198,7 @@ function Home({ data, onPick, onUpdate, go, update }: {
         <button class="navbtn" onClick={() => go({ name: 'patterns' })}><Icon name="network" size={22} stroke={2} /> My Patterns</button>
         <button class="navbtn senses" onClick={() => go({ name: 'senses' })}><Icon name="eye" size={22} stroke={2} /> My Senses</button>
         <button class="navbtn favorites" onClick={() => go({ name: 'favorites' })}><Icon name="star" size={22} stroke={2} /> My Favorites</button>
+        <button class="navbtn words" onClick={() => go({ name: 'words' })}><Icon name="speech" size={22} stroke={2} /> My Word Support</button>
       </nav>
       <button class="link small" onClick={() => go({ name: 'backup' })}>Backup and restore</button>
     </main>
@@ -844,5 +850,200 @@ function Backup({ data, onImport, onBack }: { data: Data; onImport: (d: Data) =>
       <p class="muted">Restoring replaces what's on this device.</p>
       {err && <p role="alert">{err}</p>}
     </main>
+  )
+}
+
+/** A Material Symbols glyph, drawn from its name; nothing when there's no glyph. */
+function Glyph({ name, size }: { name: string; size?: number }) {
+  if (!name) return null
+  return <span class="gl" aria-hidden="true" style={size ? `font-size:${size}px` : undefined}>{name}</span>
+}
+
+const tint = (c: WordCategory) => `--k:${WORD_COLORS[c.color] ?? WORD_COLORS.blue}`
+type Picked = { w: Word; c: WordCategory }
+
+function WordsScreen({ data, update, onBack }: { data: Data; update: (d: Data) => void; onBack: () => void }) {
+  const cats = data.words ?? []
+  const [editing, setEditing] = useState(false)
+  const [picked, setPicked] = useState<string[]>([])
+  const [big, setBig] = useState(false)
+  const [open, setOpen] = useState<{ cat: string; id: string } | null>(null)
+  const [confirm, setConfirm] = useState<WordCategory | 'reset' | null>(null)
+  const all = cats.flatMap((c) => c.words.map((w) => ({ w, c })))
+  const chosen = picked.map((id) => all.find((x) => x.w.id === id)).filter((x): x is Picked => !!x)
+  const toggle = (id: string) => setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id])
+  const showBig = () => {
+    setBig(true)
+    document.documentElement.requestFullscreen?.().catch(() => {})
+  }
+  const removeCat = (c: WordCategory) => { update(removeWordCategory(data, c.id)); setConfirm(null); setOpen(null) }
+
+  return (
+    <main class="app words-page">
+      <Header title="Word Support" onBack={onBack}
+        right={<button class="link" onClick={() => { setEditing(!editing); setOpen(null); setConfirm(null) }}>{editing ? 'Done' : 'Edit'}</button>} />
+
+      {!editing && (
+        <div class="words-bar">
+          <div class="words-picked">
+            {chosen.length ? chosen.map(({ w, c }) => (
+              <button key={w.id} class="wchip" style={tint(c)} aria-label={`Unpick ${w.text}`} onClick={() => toggle(w.id)}>
+                <Glyph name={w.glyph} />{w.text}
+              </button>
+            )) : <span class="hint">Tap words to pick them, then Show big.</span>}
+          </div>
+          <div class="row words-actions">
+            <button class="primary" disabled={!chosen.length} onClick={showBig}>Show big</button>
+            <button class="secondary" disabled={!chosen.length} onClick={() => setPicked([])}>Clear</button>
+          </div>
+        </div>
+      )}
+      {editing && <p class="hint">Tap a word to change its wording or glyph, or to move it. Tap a category name to rename it. Changes are saved on this device.</p>}
+
+      {confirm && (
+        <div class="panel" role="alert">
+          <p>{confirm === 'reset'
+            ? 'Put back the starter words? This replaces your categories and words, and can\'t be undone.'
+            : `Remove ${confirm.name} and its ${confirm.words.length} words? This can't be undone.`}</p>
+          <div class="row">
+            <button class="primary" onClick={() => {
+              if (confirm === 'reset') { update({ ...data, words: defaultWords() }); setPicked([]); setOpen(null); setConfirm(null) }
+              else removeCat(confirm)
+            }}>{confirm === 'reset' ? 'Put them back' : 'Remove'}</button>
+            <button class="secondary" onClick={() => setConfirm(null)}>Keep {confirm === 'reset' ? 'mine' : 'it'}</button>
+          </div>
+        </div>
+      )}
+
+      <div class="wcats">
+        {cats.map((c, i) => {
+          const editingWord = open?.cat === c.id ? c.words.find((w) => w.id === open.id) : undefined
+          return (
+            <section class="wcat" key={c.id} style={tint(c)}>
+              {editing ? <>
+                <div class="fav-group-head">
+                  <GroupName key={c.name} name={c.name} onRename={(n) => update(renameWordCategory(data, c.id, n))} />
+                  <button class="x" aria-label={`Move ${c.name} up`} disabled={i === 0} onClick={() => update(moveWordCategory(data, c.id, -1))}>↑</button>
+                  <button class="x" aria-label={`Move ${c.name} down`} disabled={i === cats.length - 1} onClick={() => update(moveWordCategory(data, c.id, 1))}>↓</button>
+                  <button class="x" aria-label={`Remove ${c.name}`} onClick={() => (c.words.length ? setConfirm(c) : removeCat(c))}>×</button>
+                </div>
+                <div class="wswatches">
+                  {Object.entries(WORD_COLORS).map(([name, hex]) => (
+                    <button key={name} class="wsw" style={`--k:${hex}`} aria-label={`${name} color for ${c.name}`} aria-pressed={c.color === name}
+                      onClick={() => update(recolorWordCategory(data, c.id, name))} />
+                  ))}
+                </div>
+              </> : <h2>{c.name}</h2>}
+              <div class={`wtiles${c.id === 'numbers' ? ' nums' : ''}${c.id === 'help' ? ' help' : ''}`}>
+                {c.words.map((w) => (
+                  <button key={w.id} class="wtile" aria-pressed={editing ? open?.id === w.id : picked.includes(w.id)}
+                    onClick={() => (editing ? setOpen(open?.id === w.id ? null : { cat: c.id, id: w.id }) : toggle(w.id))}>
+                    <Glyph name={w.glyph} /><span>{w.text}</span>
+                  </button>
+                ))}
+              </div>
+              {editing && editingWord && (
+                <WordEditor key={editingWord.id} data={data} cat={c} word={editingWord} update={update} onClose={() => setOpen(null)} />
+              )}
+              {editing && <div class="chips">
+                <Adder label={`Add a word to ${c.name}`} text="word" onAdd={(n) => update(addWord(data, c.id, n))} />
+              </div>}
+            </section>
+          )
+        })}
+      </div>
+
+      {editing && (
+        <div class="chips">
+          <Adder label="Add a category" text="category" onAdd={(n) => update(addWordCategory(data, n))} />
+          <button class="secondary plain" onClick={() => setConfirm('reset')}>Put back the starter words</button>
+        </div>
+      )}
+
+      {big && <BigWords words={chosen} onClose={() => {
+        setBig(false)
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+      }} />}
+    </main>
+  )
+}
+
+function WordEditor({ data, cat, word, update, onClose }: {
+  data: Data; cat: WordCategory; word: Word; update: (d: Data) => void; onClose: () => void
+}) {
+  const [text, setText] = useState(word.text)
+  const [glyph, setGlyph] = useState(word.glyph)
+  const others = (data.words ?? []).filter((c) => c.id !== cat.id)
+  const at = cat.words.findIndex((w) => w.id === word.id)
+  return (
+    <div class="panel wedit">
+      <label class="h2" for={`wt-${word.id}`}>Word</label>
+      <input id={`wt-${word.id}`} value={text} onInput={(ev) => setText(ev.currentTarget.value)} />
+      <span class="h2">Glyph</span>
+      <div class="icons wglyphs">
+        <button type="button" class="iconbtn" aria-pressed={glyph === ''} onClick={() => setGlyph('')}>None</button>
+        {WORD_GLYPHS.map((g) => (
+          <button type="button" key={g} class="iconbtn" aria-label={g.replace(/_/g, ' ')} aria-pressed={glyph === g} onClick={() => setGlyph(g)}>
+            <Glyph name={g} />
+          </button>
+        ))}
+      </div>
+      <div class="row">
+        <button class="secondary" disabled={at <= 0} onClick={() => update(moveWord(data, cat.id, word.id, -1))}>↑ Earlier</button>
+        <button class="secondary" disabled={at >= cat.words.length - 1} onClick={() => update(moveWord(data, cat.id, word.id, 1))}>↓ Later</button>
+      </div>
+      {others.length > 0 && (
+        <select class="field-select" aria-label={`Move ${word.text} to another category`} value="move"
+          onChange={(ev) => { update(moveWordTo(data, cat.id, word.id, ev.currentTarget.value)); onClose() }}>
+          <option value="move" disabled hidden>Move to another category…</option>
+          {others.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      )}
+      <div class="row">
+        <button class="primary" onClick={() => { update(editWord(data, cat.id, word.id, text, glyph)); onClose() }}>Save</button>
+        <button class="secondary" onClick={() => { update(removeWord(data, cat.id, word.id)); onClose() }}>Remove</button>
+        <button class="secondary plain" onClick={onClose}>Cancel</button>
+      </div>
+    </div>
+  )
+}
+
+/** The picked words across the whole screen, sized to fill it; a tap anywhere closes it. */
+function BigWords({ words, onClose }: { words: Picked[]; onClose: () => void }) {
+  const outer = useRef<HTMLDivElement>(null)
+  const inner = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const fit = () => {
+      const o = outer.current, w = inner.current
+      if (!o || !w) return
+      const cs = getComputedStyle(o)
+      const W = o.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+      const H = o.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)
+      let lo = 12, hi = 600
+      while (hi - lo > 1) {
+        const m = (lo + hi) >> 1
+        w.style.fontSize = `${m}px`
+        const ok = w.scrollHeight <= H && w.scrollWidth <= W && Array.from(w.children).every((c) => c.scrollWidth <= c.clientWidth + 1)
+        if (ok) lo = m
+        else hi = m
+      }
+      w.style.fontSize = `${lo}px`
+    }
+    fit()
+    document.fonts?.ready.then(fit)
+    const key = (ev: KeyboardEvent) => { if (ev.key === 'Escape') onClose() }
+    window.addEventListener('resize', fit)
+    window.addEventListener('keydown', key)
+    return () => { window.removeEventListener('resize', fit); window.removeEventListener('keydown', key) }
+  }, [words, onClose])
+  return (
+    <div class="bigwords" ref={outer} role="button" tabIndex={0} aria-label="Close big words" onClick={onClose}>
+      <div class="bigwords-in" ref={inner}>
+        {words.map(({ w, c }) => (
+          <span key={w.id} class="bw" style={tint(c)}><Glyph name={w.glyph} /><span>{w.text}</span></span>
+        ))}
+      </div>
+      <span class="bigwords-hint">Tap anywhere to go back</span>
+    </div>
   )
 }

@@ -32,13 +32,17 @@ export const FAVORITE_ICONS: Record<string, string> = {
   food: 'M3 11h18a9 9 0 0 1-18 0z M8 7c0-1.5 1-2 1-3.5 M12 7c0-1.5 1-2 1-3.5 M16 7c0-1.5 1-2 1-3.5',
   film: 'M4 4h16v16H4z M8 4v16 M16 4v16 M4 8h4 M4 12h4 M4 16h4 M16 8h4 M16 12h4 M16 16h4',
 }
+/** Icons for My Word Support only. */
+export const WORD_ICONS: Record<string, string> = {
+  speech: 'M4 4h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z M7 8.5h10 M7 12h6',
+}
 export const ICON_NAMES = Object.keys(ICONS)
 
 export function Icon({ name, size = 24, stroke = 1.75 }: { name: string; size?: number; stroke?: number }) {
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" fill="none" stroke="currentColor"
       stroke-width={stroke} stroke-linecap="round" stroke-linejoin="round">
-      <path d={ICONS[name] ?? SENSE_ICONS[name] ?? FAVORITE_ICONS[name] ?? ICONS.question} />
+      <path d={ICONS[name] ?? SENSE_ICONS[name] ?? FAVORITE_ICONS[name] ?? WORD_ICONS[name] ?? ICONS.question} />
     </svg>
   )
 }

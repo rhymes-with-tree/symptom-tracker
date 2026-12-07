@@ -83,6 +83,8 @@ export interface Data {
   goodAdded?: boolean
   /** Set once the Sensory example category has been offered. */
   sensoryAdded?: boolean
+  /** Categories of words on My Word Support, each word with an optional glyph. */
+  words?: WordCategory[]
 }
 
 export type SensePref = 'like' | 'dislike'
@@ -260,6 +262,7 @@ export const defaultData = (): Data => ({
   patterns: [],
   senses: [],
   favorites: defaultFavorites(),
+  words: defaultWords(),
 })
 
 export interface Starters { triggers: string[]; symptoms: string[]; tried: string[] }
@@ -360,6 +363,7 @@ export function upgrade(d: Data): Data {
   let out: Data = Array.isArray(d.patterns) ? d : { ...d, patterns: [] }
   if (!Array.isArray(out.senses)) out = { ...out, senses: [] }
   if (!Array.isArray(out.favorites)) out = { ...out, favorites: defaultFavorites() }
+  if (!Array.isArray(out.words)) out = { ...out, words: defaultWords() }
   const used = (id: string) => out.entries.some((e) => e.trackerId === id) || out.patterns.some((p) => p.trackerId === id)
   const trackers = out.trackers.filter((t) => !RETIRED_DEFAULTS.includes(t.id) || used(t.id))
   if (trackers.length !== out.trackers.length) out = { ...out, trackers }
@@ -377,3 +381,93 @@ export function upgrade(d: Data): Data {
   }
   return out
 }
+
+/** One word on My Word Support, with a Material Symbols glyph name ('' for none). */
+export interface Word { id: string; text: string; glyph: string }
+/** A group of words, tinted with one of WORD_COLORS. */
+export interface WordCategory { id: string; name: string; color: string; words: Word[] }
+
+/** Category tints for My Word Support, in the order they're offered. */
+export const WORD_COLORS: Record<string, string> = {
+  copper: '#BD5538', peach: '#E16A4A', amber: '#ECA818', lime: '#B3B94B', sage: '#6AA673', blue: '#73A7AE', plum: '#B94588',
+}
+
+const W = (s: string): Word[] => s.split('|').map((x) => {
+  const [text, glyph = ''] = x.split('~')
+  return { id: newId(), text, glyph }
+})
+
+/** The starter board: words someone might need to say during a therapy session, grouped. */
+export const defaultWords = (): WordCategory[] => [
+  { id: 'answers', name: 'Answers', color: 'sage', words: W("Yes~thumb_up|No~thumb_down|I don't know~psychology_alt") },
+  { id: 'help', name: 'Help', color: 'copper', words: W('Help~sos') },
+  { id: 'numbers', name: 'Numbers', color: 'blue', words: W('0|1|2|3|4|5|6|7|8|9|10') },
+  { id: 'change', name: 'Change', color: 'amber', words: W('Same~equal|Lower~arrow_downward|Higher~arrow_upward|Better~sentiment_satisfied|Worse~sentiment_dissatisfied') },
+  { id: 'now', name: "Where I'm At", color: 'lime', words: W('Words stuck~voice_over_off|Listening~hearing|Still thinking~pending') },
+  { id: 'communication', name: 'Communication', color: 'blue', words: W("Can't~block|Don't want to~back_hand|Too much~waves|Repeat~replay|Don't understand (say it a different way)~help|Need time~hourglass_empty") },
+  { id: 'sound', name: 'Sound', color: 'peach', words: W("Too quiet (can't hear)~hearing_disabled|Background noise too loud~noise_aware") },
+  { id: 'showing', name: "What's Showing Up", color: 'blue', words: W('Picture~image|Thought~psychology|Feeling~favorite|Body~accessibility_new|Sound~volume_up|Smell~air|Something new~auto_awesome|Nothing~radio_button_unchecked|Stuck~lock|Changed~autorenew|Gone~close|Blurry~blur_on|Different memory~swap_horiz') },
+  { id: 'hard', name: 'Hard Feelings', color: 'plum', words: W('Angry~sentiment_extremely_dissatisfied|Sad~sentiment_sad|Lonely~heart_broken|Scared~sentiment_stressed|Ashamed~visibility_off|Guilty~gavel|Disgusted~do_not_touch|Overwhelmed~flood|Confused~question_mark|Unsafe~warning|Misunderstood~chat_error|Alone~person|Unimportant~low_priority|Ignored~notifications_off') },
+  { id: 'good', name: 'Good Feelings', color: 'sage', words: W('Calm~sentiment_calm|Relief~spa|Safe~home|Understood~handshake|Supported~volunteer_activism|Important~star') },
+  { id: 'sensations', name: 'Body Sensations', color: 'peach', words: W("Tight~compress|Heavy~weight|Hurts~healing|Numb~ac_unit|Tingly~bolt|Shaky~vibration|Dizzy/Spinning~cyclone|Sick/Nauseous~sick|Can't breathe~pulmonology|Bracing myself~shield") },
+  { id: 'locations', name: 'Body Locations', color: 'amber', words: W('Head~face|Throat~record_voice_over|Chest~cardiology|Stomach~gastroenterology|Hands~front_hand|Legs~directions_walk|All over~accessibility') },
+  { id: 'dissociation', name: 'Dissociation', color: 'lime', words: W('Foggy~foggy|Floating~cloud') },
+]
+
+/** Glyphs offered when editing a word: every starter glyph, then a few more. */
+export const WORD_GLYPHS = [...new Set([
+  ...defaultWords().flatMap((c) => c.words.map((w) => w.glyph)).filter(Boolean),
+  'mood', 'sentiment_neutral', 'sentiment_content', 'sentiment_worried', 'self_improvement', 'mindfulness', 'self_care', 'neurology',
+  'ear_sound', 'visibility', 'chat_bubble', 'check', 'schedule', 'pan_tool', 'emergency', 'thunderstorm', 'local_fire_department',
+  'water_drop', 'extension', 'question_exchange', 'link_off', 'sync_problem', 'feedback', 'person_alert', 'comments_disabled', 'speaker_notes_off',
+])]
+
+const mapCats = (d: Data, f: (cs: WordCategory[]) => WordCategory[]): Data => ({ ...d, words: f(d.words ?? []) })
+const mapCat = (d: Data, cat: string, f: (c: WordCategory) => WordCategory): Data =>
+  mapCats(d, (cs) => cs.map((c) => (c.id === cat ? f(c) : c)))
+
+/** Adds a word to the end of a category, skipping one that's already there. */
+export const addWord = (d: Data, cat: string, text: string): Data => mapCat(d, cat, (c) => {
+  const t = text.trim()
+  return !t || c.words.some((w) => sameName(w.text, t)) ? c : { ...c, words: [...c.words, { id: newId(), text: t, glyph: '' }] }
+})
+
+/** Changes a word's text or glyph; an empty text keeps the old one. */
+export const editWord = (d: Data, cat: string, id: string, text: string, glyph: string): Data => mapCat(d, cat, (c) => ({
+  ...c, words: c.words.map((w) => (w.id === id ? { ...w, text: text.trim() || w.text, glyph } : w)),
+}))
+
+export const removeWord = (d: Data, cat: string, id: string): Data =>
+  mapCat(d, cat, (c) => ({ ...c, words: c.words.filter((w) => w.id !== id) }))
+
+/** Moves a word one place earlier (-1) or later (+1) in its category. */
+export const moveWord = (d: Data, cat: string, id: string, by: -1 | 1): Data =>
+  mapCat(d, cat, (c) => ({ ...c, words: swap(c.words, c.words.findIndex((w) => w.id === id), by) }))
+
+/** Moves a word to the end of another category. */
+export function moveWordTo(d: Data, from: string, id: string, to: string): Data {
+  const w = (d.words ?? []).find((c) => c.id === from)?.words.find((x) => x.id === id)
+  if (!w || from === to || !(d.words ?? []).some((c) => c.id === to)) return d
+  return mapCat(removeWord(d, from, id), to, (c) => ({ ...c, words: [...c.words, w] }))
+}
+
+/** Adds a category, unless one already has that name. */
+export const addWordCategory = (d: Data, name: string): Data => mapCats(d, (cs) => {
+  const n = name.trim()
+  return !n || cs.some((c) => sameName(c.name, n)) ? cs : [...cs, { id: newId(), name: n, color: 'blue', words: [] }]
+})
+
+/** Renames a category, unless the new name is empty or another category has it. */
+export const renameWordCategory = (d: Data, cat: string, name: string): Data => mapCats(d, (cs) => {
+  const n = name.trim()
+  if (!n || cs.some((c) => c.id !== cat && sameName(c.name, n))) return cs
+  return cs.map((c) => (c.id === cat ? { ...c, name: n } : c))
+})
+
+export const recolorWordCategory = (d: Data, cat: string, color: string): Data =>
+  WORD_COLORS[color] ? mapCat(d, cat, (c) => ({ ...c, color })) : d
+
+export const moveWordCategory = (d: Data, cat: string, by: -1 | 1): Data =>
+  mapCats(d, (cs) => swap(cs, cs.findIndex((c) => c.id === cat), by))
+
+export const removeWordCategory = (d: Data, cat: string): Data => mapCats(d, (cs) => cs.filter((c) => c.id !== cat))

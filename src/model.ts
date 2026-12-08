@@ -19,6 +19,8 @@ export interface Tracker {
   icon: string
   /** A good thing: log the context and what it led to, with no "what did you try?". */
   good?: boolean
+  /** The chips offered when logging, in the person's order. Left out until they edit the words. */
+  words?: Starters
 }
 
 /** Severity wording: symptoms are mild/moderate/severe; good things are a little/some/a lot. */
@@ -471,3 +473,73 @@ export const moveWordCategory = (d: Data, cat: string, by: -1 | 1): Data =>
   mapCats(d, (cs) => swap(cs, cs.findIndex((c) => c.id === cat), by))
 
 export const removeWordCategory = (d: Data, cat: string): Data => mapCats(d, (cs) => cs.filter((c) => c.id !== cat))
+
+export type WordSection = keyof Starters
+
+/** Every word a category offers in one section: the person's own list once edited, else past words then starters. */
+export function trackerWords(d: Data, trackerId: string): Starters {
+  const t = d.trackers.find((x) => x.id === trackerId)
+  if (t?.words) return t.words
+  const v = vocabulary(d, trackerId), st = STARTERS[trackerId]
+  const merge = (mine: string[], extra: string[] = []) => {
+    const out: string[] = []
+    for (const n of [...mine, ...extra]) if (!out.some((x) => norm(x) === norm(n))) out.push(n)
+    return out
+  }
+  return { triggers: merge(v.triggers, st?.triggers), symptoms: merge(v.symptoms, st?.symptoms), tried: merge([...v.helped, ...v.tried], st?.tried) }
+}
+
+const setWords = (d: Data, trackerId: string, section: WordSection, f: (ws: string[]) => string[]): Data => {
+  const cur = trackerWords(d, trackerId)
+  return { ...d, trackers: d.trackers.map((t) => (t.id === trackerId ? { ...t, words: { ...cur, [section]: f(cur[section]) } } : t)) }
+}
+
+export const addTrackerWord = (d: Data, trackerId: string, section: WordSection, name: string): Data => {
+  const n = name.trim()
+  return n ? setWords(d, trackerId, section, (ws) => (ws.some((w) => sameName(w, n)) ? ws : [...ws, n])) : d
+}
+
+/** Takes a word off the chips; events that used it keep it. */
+export const removeTrackerWord = (d: Data, trackerId: string, section: WordSection, name: string): Data =>
+  setWords(d, trackerId, section, (ws) => ws.filter((w) => w !== name))
+
+export const moveTrackerWord = (d: Data, trackerId: string, section: WordSection, name: string, by: -1 | 1): Data =>
+  setWords(d, trackerId, section, (ws) => swap(ws, ws.indexOf(name), by))
+
+/** Rewords a chip, and the same word in this category's events and patterns. A new name that's already there merges the two. */
+export function renameTrackerWord(d: Data, trackerId: string, section: WordSection, from: string, to: string): Data {
+  const n = to.trim()
+  if (!n || n === from) return d
+  const is = (x: string) => sameName(x, from)
+  const dedupe = <T,>(xs: T[], key: (x: T) => string) => xs.filter((x, i) => xs.findIndex((y) => sameName(key(y), key(x))) === i)
+  const out = setWords(d, trackerId, section, (ws) => dedupe(ws.map((w) => (w === from ? n : w)), (w) => w))
+  return {
+    ...out,
+    entries: out.entries.map((e) => {
+      if (e.trackerId !== trackerId) return e
+      if (section === 'triggers') return { ...e, triggers: dedupe(e.triggers.map((x) => (is(x) ? n : x)), (x) => x) }
+      if (section === 'symptoms') return { ...e, symptoms: dedupe(e.symptoms.map((x) => (is(x.name) ? { ...x, name: n } : x)), (x) => x.name) }
+      return { ...e, tried: dedupe(e.tried.map((x) => (is(x.name) ? { ...x, name: n } : x)), (x) => x.name) }
+    }),
+    patterns: out.patterns.map((p) => {
+      if (p.trackerId !== trackerId) return p
+      if (section === 'symptoms' && is(p.symptom)) return { ...p, symptom: n }
+      if (section === 'triggers' && p.kind === 'trigger' && is(p.trigger)) return { ...p, trigger: n }
+      if (section === 'tried' && p.kind === 'support' && is(p.tried)) return { ...p, tried: n }
+      return p
+    }),
+  }
+}
+
+/** After saving an event, adds the new words it used to its category's edited word lists. Words the event already had stay off if removed. */
+export function rememberWords(d: Data, e: Entry, before?: Entry): Data {
+  const t = d.trackers.find((x) => x.id === e.trackerId)
+  if (!t?.words) return d
+  const had = before?.trackerId === e.trackerId ? before : undefined
+  const fresh = (ns: string[], old: string[] = []) => ns.filter((n) => !old.some((o) => sameName(o, n)))
+  let out = d
+  for (const n of fresh(e.triggers, had?.triggers)) out = addTrackerWord(out, t.id, 'triggers', n)
+  for (const n of fresh(e.symptoms.map((x) => x.name), had?.symptoms.map((x) => x.name))) out = addTrackerWord(out, t.id, 'symptoms', n)
+  for (const n of fresh(e.tried.map((x) => x.name), had?.tried.map((x) => x.name))) out = addTrackerWord(out, t.id, 'tried', n)
+  return out
+}

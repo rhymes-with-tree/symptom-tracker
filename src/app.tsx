@@ -5,6 +5,7 @@ import {
   type Data, type Effect, type SensePref, type Entry, type NoteSection, type Pattern, type Severity, type Tracker,
   WORD_COLORS, WORD_GLYPHS, addWord, addWordCategory, defaultWords, editWord, moveWord, moveWordCategory, moveWordTo, recolorWordCategory,
   removeWord, removeWordCategory, renameWordCategory, type Word, type WordCategory,
+  addTrackerWord, moveTrackerWord, removeTrackerWord, rememberWords, renameTrackerWord, trackerWords, type WordSection,
 } from './model'
 import { exportFile, importFile, load, save } from './store'
 import { ICON_NAMES, Icon, Plus } from './icons'
@@ -20,6 +21,7 @@ type Screen =
   | { name: 'favorite'; id: string }
   | { name: 'words' }
   | { name: 'addTracker' }
+  | { name: 'trackerWords'; id: string }
   | { name: 'backup' }
   | { name: 'notice'; entry: Entry }
   | { name: 'addPattern'; trackerId?: string }
@@ -45,7 +47,7 @@ export function App() {
   const editLog = (e: Entry) => setScreen({ name: 'log', isNew: false, entry: structuredClone(e) })
   const saveEntry = (e: Entry) => {
     const rest = data.entries.filter((x) => x.id !== e.id)
-    update({ ...data, entries: [...rest, cleanNotes(e)].sort((a, b) => b.at.localeCompare(a.at)) })
+    update(rememberWords({ ...data, entries: [...rest, cleanNotes(e)].sort((a, b) => b.at.localeCompare(a.at)) }, e, data.entries.find((x) => x.id === e.id)))
     home()
   }
   const deleteEntry = (id: string) => { update({ ...data, entries: data.entries.filter((x) => x.id !== id) }); home() }
@@ -76,6 +78,8 @@ export function App() {
       return <FavoriteScreen data={data} id={screen.id} update={update} onBack={() => setScreen({ name: 'favorites' })} />
     case 'words':
       return <WordsScreen data={data} update={update} onBack={home} />
+    case 'trackerWords':
+      return <TrackerWordsScreen data={data} id={screen.id} update={update} onBack={home} />
     case 'notice':
       return (
         <NoticePattern entry={screen.entry} title={tracker(screen.entry.trackerId)?.name ?? 'Pattern'} good={tracker(screen.entry.trackerId)?.good}
@@ -178,9 +182,10 @@ function Home({ data, onPick, onUpdate, go, update }: {
       <div class="grid">
         {data.trackers.map((t) => (
           <div class="tile-wrap" key={t.id}>
-            <button class="tile" onClick={() => onPick(t)}>
+            <button class="tile" onClick={() => (editing ? go({ name: 'trackerWords', id: t.id }) : onPick(t))}>
               <span class="tile-icon"><Icon name={t.icon} size={34} /></span>
               <span class="tile-name">{t.name}</span>
+              {editing && <span class="tile-edit">edit words</span>}
             </button>
             {editing && (
               <button class="remove" aria-label={`Remove ${t.name}`} onClick={() => setConfirm(t)}>×</button>
@@ -253,9 +258,14 @@ function LogScreen({ data, initial, isNew, onSave, onDelete, onBack, onAddTracke
   const vocab = useMemo(() => vocabulary(data, e.trackerId), [data, e.trackerId])
   const has = (list: string[], n: string) => list.some((x) => x.toLowerCase() === n.toLowerCase())
 
+  const own = data.trackers.find((t) => t.id === e.trackerId)?.words
   const starters = STARTERS[e.trackerId]
   const withStarters = (mine: string[], extra: string[] = []) => [...mine, ...extra.filter((x) => !has(mine, x))]
-  const triggerOptions = withStarters([...e.triggers, ...vocab.triggers.filter((t) => !has(e.triggers, t))], starters?.triggers)
+  const triggerOptions = own
+    ? [...own.triggers, ...e.triggers.filter((t) => !has(own.triggers, t))]
+    : withStarters([...e.triggers, ...vocab.triggers.filter((t) => !has(e.triggers, t))], starters?.triggers)
+  const symptomOptions = own ? own.symptoms : withStarters(vocab.symptoms.slice(0, 8), starters?.symptoms)
+  const triedOptions = own ? own.tried : withStarters(vocab.helped, starters?.tried)
   const toggleTrigger = (t: string) =>
     setE({ ...e, triggers: has(e.triggers, t) ? e.triggers.filter((x) => x.toLowerCase() !== t.toLowerCase()) : [...e.triggers, t] })
 
@@ -303,7 +313,7 @@ function LogScreen({ data, initial, isNew, onSave, onDelete, onBack, onAddTracke
           )
         })}
         <div class="chips">
-          {withStarters(vocab.symptoms.slice(0, 8), starters?.symptoms).filter((s) => !has(symptomNames, s)).map((s) => (
+          {symptomOptions.filter((s) => !has(symptomNames, s)).map((s) => (
             <button key={s} class="chip ghost" onClick={() => addSymptom(s)}>+ {s}</button>
           ))}
           <Adder label={good ? 'Add what it led to' : 'Add a symptom'} onAdd={addSymptom} />
@@ -358,7 +368,7 @@ function LogScreen({ data, initial, isNew, onSave, onDelete, onBack, onAddTracke
           </div>
         ))}
         <div class="chips">
-          {withStarters(vocab.helped, starters?.tried).filter((s) => !has(triedNames, s)).map((s) => (
+          {triedOptions.filter((s) => !has(triedNames, s)).map((s) => (
             <button key={s} class="chip ghost" onClick={() => addTried(s)}>+ {s}</button>
           ))}
           <Adder label="Add something you tried" onAdd={addTried} />
@@ -857,6 +867,47 @@ function Backup({ data, onImport, onBack }: { data: Data; onImport: (d: Data) =>
 function Glyph({ name, size }: { name: string; size?: number }) {
   if (!name) return null
   return <span class="gl" aria-hidden="true" style={size ? `font-size:${size}px` : undefined}>{name}</span>
+}
+
+/** A word as a text box while editing; the new wording is kept when you leave the box or press Enter. */
+function WordName({ name, onRename }: { name: string; onRename: (name: string) => void }) {
+  const [v, setV] = useState(name)
+  const commit = () => { if (v.trim() && v.trim() !== name) onRename(v); setV(name) }
+  return (
+    <input class="word-rename" aria-label={`Reword ${name}`} value={v} onInput={(ev) => setV(ev.currentTarget.value)}
+      onBlur={commit} onKeyDown={(ev) => { if (ev.key === 'Enter') ev.currentTarget.blur() }} />
+  )
+}
+
+/** The chips one category offers, section by section, to reword, put in order, remove or add to. */
+function TrackerWordsScreen({ data, id, update, onBack }: { data: Data; id: string; update: (d: Data) => void; onBack: () => void }) {
+  const t = data.trackers.find((x) => x.id === id)
+  if (!t) return null
+  const words = trackerWords(data, id)
+  const sections: [WordSection, string][] = t.good
+    ? [['triggers', 'Context'], ['symptoms', 'What did it lead to?']]
+    : [['symptoms', 'Symptoms'], ['triggers', 'What led up to it?'], ['tried', 'What did you try?']]
+  return (
+    <main class="app">
+      <Header title={t.name} onBack={onBack} />
+      {sections.map(([k, label]) => (
+        <section key={k}>
+          <h2>{label}</h2>
+          {words[k].map((w, i) => (
+            <div class="item word-item" key={w}>
+              <WordName key={w} name={w} onRename={(n) => update(renameTrackerWord(data, id, k, w, n))} />
+              <button class="x" aria-label={`Move ${w} up`} disabled={i === 0} onClick={() => update(moveTrackerWord(data, id, k, w, -1))}>↑</button>
+              <button class="x" aria-label={`Move ${w} down`} disabled={i === words[k].length - 1} onClick={() => update(moveTrackerWord(data, id, k, w, 1))}>↓</button>
+              <button class="x" aria-label={`Remove ${w}`} onClick={() => update(removeTrackerWord(data, id, k, w))}>×</button>
+            </div>
+          ))}
+          <div class="chips">
+            <Adder label={`Add to ${label}`} onAdd={(n) => update(addTrackerWord(data, id, k, n))} />
+          </div>
+        </section>
+      ))}
+    </main>
+  )
 }
 
 const tint = (c: WordCategory) => `--k:${WORD_COLORS[c.color] ?? WORD_COLORS.blue}`

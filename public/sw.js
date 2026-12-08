@@ -1,7 +1,10 @@
 // Offline support: serve from network when possible, fall back to the last cached copy.
-const CACHE = 'tracker-v1'
+const CACHE = 'tracker-v2'
 self.addEventListener('install', () => self.skipWaiting())
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()))
+// A new cache name drops the old copies, so phones load the latest version.
+self.addEventListener('activate', (e) => e.waitUntil(
+  caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
+))
 // The glyph font on My Word Support comes from Google Fonts: keep the first copy so glyphs still show offline.
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com']
 self.addEventListener('fetch', (e) => {

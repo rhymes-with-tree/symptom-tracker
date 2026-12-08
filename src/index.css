@@ -215,6 +215,8 @@ textarea.note { display: block; margin-top: 8px; min-height: 64px; field-sizing:
 .wswatches { display: flex; flex-wrap: wrap; gap: 6px; }
 .wsw { width: 36px; height: 36px; border-radius: 50%; border: 3px solid transparent; background: var(--k); }
 .wsw[aria-pressed='true'] { border-color: var(--ink); box-shadow: inset 0 0 0 3px var(--bg); }
+.wglyph-row { align-items: center; gap: 10px; }
+.wglyph-row > * { flex: none; }
 .wglyphs { max-height: 220px; overflow: auto; }
 .wglyphs .iconbtn { color: var(--ink); font-size: 13px; }
 .bigwords { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: flex; align-items: center; justify-content: center; cursor: pointer;

@@ -1107,8 +1107,9 @@ function BigWords({ words, glyphs, onClose }: { words: Picked[]; glyphs: boolean
       const o = outer.current, w = inner.current
       if (!o || !w) return
       const cs = getComputedStyle(o)
-      const W = o.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
-      const H = o.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)
+      // A little spare room on every side, so the words never touch or run past the edge.
+      const W = (o.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * 0.94
+      const H = (o.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)) * 0.94
       let lo = 12, hi = 600
       while (hi - lo > 1) {
         const m = (lo + hi) >> 1
@@ -1121,10 +1122,25 @@ function BigWords({ words, glyphs, onClose }: { words: Picked[]; glyphs: boolean
     }
     fit()
     document.fonts?.ready.then(fit)
+    // Phones report the new size at different moments when turned sideways, so fit again
+    // whenever the screen's box changes, and once more after the turn settles.
+    const timers: number[] = []
+    const refit = () => { fit(); requestAnimationFrame(fit); timers.push(window.setTimeout(fit, 350)) }
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(refit) : null
+    if (outer.current) ro?.observe(outer.current)
     const key = (ev: KeyboardEvent) => { if (ev.key === 'Escape') onClose() }
-    window.addEventListener('resize', fit)
+    window.addEventListener('resize', refit)
+    window.addEventListener('orientationchange', refit)
+    window.visualViewport?.addEventListener('resize', refit)
     window.addEventListener('keydown', key)
-    return () => { window.removeEventListener('resize', fit); window.removeEventListener('keydown', key) }
+    return () => {
+      ro?.disconnect()
+      timers.forEach(clearTimeout)
+      window.removeEventListener('resize', refit)
+      window.removeEventListener('orientationchange', refit)
+      window.visualViewport?.removeEventListener('resize', refit)
+      window.removeEventListener('keydown', key)
+    }
   }, [words, glyphs, onClose])
   return (
     <div class="bigwords" ref={outer} role="button" tabIndex={0} aria-label="Close big words" onClick={onClose}>

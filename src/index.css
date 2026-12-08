@@ -204,13 +204,12 @@ textarea.note { display: block; margin-top: 8px; min-height: 64px; field-sizing:
 .wcat .fav-group-head { margin-top: 0; }
 .wtiles { display: flex; flex-wrap: wrap; gap: 6px; }
 /* Takes the spare room on the last row, so a word on its own stays tile-sized instead of stretching. */
-.wtiles:not(.nums)::after { content: ''; flex: 1000 1 0; }
-.wtiles.nums { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.wtiles::after { content: ''; flex: 1000 1 0; }
 .wtile { min-height: 64px; padding: 6px; border-radius: 10px; border: 2px solid transparent; background: color-mix(in srgb, var(--k) 24%, var(--bg));
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 15px; font-weight: 600; line-height: 1.15;
   text-align: center; overflow-wrap: normal; word-break: normal; hyphens: manual; touch-action: manipulation;
   flex: 1 0 auto; min-width: calc((100% - 12px) / 3); max-width: 100%; }
-.wtiles.nums .wtile { min-width: 0; }
+.wtiles.nums .wtile { min-width: calc((100% - 30px) / 6); }
 .wtiles.nums .wtile { min-height: 52px; font-size: 22px; }
 .wtile[aria-pressed='true'] { border-color: var(--ink); }
 .wswatches { display: flex; flex-wrap: wrap; gap: 6px; }

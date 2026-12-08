@@ -87,6 +87,10 @@ export interface Data {
   sensoryAdded?: boolean
   /** Categories of words on My Word Support, each word with an optional glyph. */
   words?: WordCategory[]
+  /** Set once Help has been moved to the top of My Word Support, so later reordering sticks. */
+  helpFirst?: boolean
+  /** Hides every glyph on My Word Support (the words keep theirs, so showing them again brings them back). */
+  hideGlyphs?: boolean
 }
 
 export type SensePref = 'like' | 'dislike'
@@ -265,6 +269,7 @@ export const defaultData = (): Data => ({
   senses: [],
   favorites: defaultFavorites(),
   words: defaultWords(),
+  helpFirst: true,
 })
 
 export interface Starters { triggers: string[]; symptoms: string[]; tried: string[] }
@@ -366,6 +371,11 @@ export function upgrade(d: Data): Data {
   if (!Array.isArray(out.senses)) out = { ...out, senses: [] }
   if (!Array.isArray(out.favorites)) out = { ...out, favorites: defaultFavorites() }
   if (!Array.isArray(out.words)) out = { ...out, words: defaultWords() }
+  if (!out.helpFirst) {
+    const ws = out.words ?? []
+    const help = ws.filter((c) => c.id === 'help')
+    out = { ...out, helpFirst: true, words: [...help, ...ws.filter((c) => c.id !== 'help')] }
+  }
   const used = (id: string) => out.entries.some((e) => e.trackerId === id) || out.patterns.some((p) => p.trackerId === id)
   const trackers = out.trackers.filter((t) => !RETIRED_DEFAULTS.includes(t.id) || used(t.id))
   if (trackers.length !== out.trackers.length) out = { ...out, trackers }
@@ -401,8 +411,8 @@ const W = (s: string): Word[] => s.split('|').map((x) => {
 
 /** The starter board: words someone might need to say during a therapy session, grouped. */
 export const defaultWords = (): WordCategory[] => [
-  { id: 'answers', name: 'Answers', color: 'sage', words: W("Yes~thumb_up|No~thumb_down|I don't know~psychology_alt") },
   { id: 'help', name: 'Help', color: 'copper', words: W('Help~sos') },
+  { id: 'answers', name: 'Answers', color: 'sage', words: W("Yes~thumb_up|No~thumb_down|I don't know~psychology_alt") },
   { id: 'numbers', name: 'Numbers', color: 'blue', words: W('0|1|2|3|4|5|6|7|8|9|10') },
   { id: 'change', name: 'Change', color: 'amber', words: W('Same~equal|Lower~arrow_downward|Higher~arrow_upward|Better~sentiment_satisfied|Worse~sentiment_dissatisfied') },
   { id: 'now', name: "Where I'm At", color: 'lime', words: W('Words stuck~voice_over_off|Listening~hearing|Still thinking~pending') },

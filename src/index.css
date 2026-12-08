@@ -192,8 +192,6 @@ textarea.note { display: block; margin-top: 8px; min-height: 64px; field-sizing:
   background: color-mix(in srgb, var(--k) 22%, var(--bg)); font-size: 24px; font-weight: 700; line-height: 1.15; text-align: left; }
 .wchip .gl { font-size: 30px; }
 .words-picked .hint { font-size: 15px; }
-.after-big { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border-radius: 12px; background: var(--words-soft); }
-.after-big p { margin: 0; flex: 1 1 160px; font-weight: 600; }
 .wcat .panel { margin: 0; }
 .wcat.just-added { box-shadow: 0 0 0 3px var(--k); }
 .added-note { margin: 0 2px; font-size: 14px; font-weight: 600; }

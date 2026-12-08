@@ -239,7 +239,18 @@ describe('word support', () => {
     const { defaultWords } = await import('./model')
     expect(defaultData().words?.map((c) => c.name)).toEqual(defaultWords().map((c) => c.name))
     const { words: _, ...old } = defaultData()
-    expect(upgrade(old as Data).words?.[0].name).toBe('Answers')
+    expect(upgrade(old as Data).words?.[0].name).toBe('Help')
+  })
+
+  it('moves Help to the top once, then keeps the person\'s order', async () => {
+    const { moveWordCategory } = await import('./model')
+    const { helpFirst: _h, ...base } = defaultData()
+    const old = { ...base, words: [...base.words!.slice(1, 2), base.words![0], ...base.words!.slice(2)] }
+    expect(old.words[1].id).toBe('help')
+    const up = upgrade(old as Data)
+    expect(up.words!.map((c) => c.id).slice(0, 2)).toEqual(['help', 'answers'])
+    const moved = moveWordCategory(up, 'help', 1)
+    expect(upgrade(moved).words![1].id).toBe('help')
   })
 
   it('adds, edits, orders, moves and removes words, skipping repeats', async () => {

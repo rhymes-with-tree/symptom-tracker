@@ -920,49 +920,79 @@ function WordsScreen({ data, update, onBack }: { data: Data; update: (d: Data) =
   const [big, setBig] = useState(false)
   const [open, setOpen] = useState<{ cat: string; id: string } | null>(null)
   const [confirm, setConfirm] = useState<WordCategory | 'reset' | null>(null)
+  const [afterBig, setAfterBig] = useState(false)
+  const [added, setAdded] = useState<string | null>(null)
+  const glyphs = !data.hideGlyphs
+  useEffect(() => {
+    if (added) document.getElementById(`wcat-${added}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [added])
+  useEffect(() => {
+    if (confirm && confirm !== 'reset') document.getElementById(`wcat-${confirm.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    if (confirm === 'reset') document.getElementById('wreset')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [confirm])
   const all = cats.flatMap((c) => c.words.map((w) => ({ w, c })))
   const chosen = picked.map((id) => all.find((x) => x.w.id === id)).filter((x): x is Picked => !!x)
-  const toggle = (id: string) => setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id])
+  const toggle = (id: string) => { setAfterBig(false); setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]) }
   const showBig = () => {
     setBig(true)
     document.documentElement.requestFullscreen?.().catch(() => {})
   }
-  const removeCat = (c: WordCategory) => { update(removeWordCategory(data, c.id)); setConfirm(null); setOpen(null) }
+  const removeCat = (c: WordCategory) => { update(removeWordCategory(data, c.id)); setConfirm(null); setOpen(null); setAdded(null) }
+  const addCat = (name: string) => {
+    const d = addWordCategory(data, name)
+    const fresh = (d.words ?? []).find((c) => !cats.some((x) => x.id === c.id))
+    update(d)
+    setConfirm(null)
+    setAdded(fresh ? fresh.id : null)
+  }
+  const confirmPanel = (
+    <div class="panel" role="alert">
+      <p>{confirm === 'reset'
+        ? 'Put back the starter words? This replaces your categories and words, and can\'t be undone.'
+        : confirm ? `Remove ${confirm.name} and its ${confirm.words.length} words? This can't be undone.` : ''}</p>
+      <div class="row">
+        <button class="primary" onClick={() => {
+          if (confirm === 'reset') { update({ ...data, words: defaultWords() }); setPicked([]); setOpen(null); setConfirm(null); setAdded(null) }
+          else if (confirm) removeCat(confirm)
+        }}>{confirm === 'reset' ? 'Put them back' : 'Remove'}</button>
+        <button class="secondary" onClick={() => setConfirm(null)}>Keep {confirm === 'reset' ? 'mine' : 'it'}</button>
+      </div>
+    </div>
+  )
 
   return (
     <main class="app words-page">
       <Header title="Word Support" onBack={onBack}
-        right={<button class="link" onClick={() => { setEditing(!editing); setOpen(null); setConfirm(null) }}>{editing ? 'Done' : 'Edit'}</button>} />
+        right={<button class="link" onClick={() => { setEditing(!editing); setOpen(null); setConfirm(null); setAdded(null); setAfterBig(false) }}>{editing ? 'Done' : 'Edit'}</button>} />
 
       {!editing && (
         <div class="words-bar">
           <div class="words-picked">
             {chosen.length ? chosen.map(({ w, c }) => (
               <button key={w.id} class="wchip" style={tint(c)} aria-label={`Unpick ${w.text}`} onClick={() => toggle(w.id)}>
-                <Glyph name={w.glyph} />{w.text}
+                {glyphs && <Glyph name={w.glyph} />}{w.text}
               </button>
             )) : <span class="hint">Tap words to pick them, then Show big.</span>}
           </div>
-          <div class="row words-actions">
-            <button class="primary" disabled={!chosen.length} onClick={showBig}>Show big</button>
-            <button class="secondary" disabled={!chosen.length} onClick={() => setPicked([])}>Clear</button>
-          </div>
+          {afterBig && chosen.length ? (
+            <div class="row after-big">
+              <button class="primary" onClick={() => { setPicked([]); setAfterBig(false) }}>Clear</button>
+              <button class="secondary" onClick={() => setAfterBig(false)}>Keep text</button>
+            </div>
+          ) : (
+            <div class="row words-actions">
+              <button class="primary" disabled={!chosen.length} onClick={showBig}>Show big</button>
+              <button class="secondary" disabled={!chosen.length} onClick={() => setPicked([])}>Clear</button>
+            </div>
+          )}
         </div>
       )}
       {editing && <p class="hint">Tap a word to change its wording or glyph, or to move it. Tap a category name to rename it. Changes are saved on this device.</p>}
-
-      {confirm && (
-        <div class="panel" role="alert">
-          <p>{confirm === 'reset'
-            ? 'Put back the starter words? This replaces your categories and words, and can\'t be undone.'
-            : `Remove ${confirm.name} and its ${confirm.words.length} words? This can't be undone.`}</p>
-          <div class="row">
-            <button class="primary" onClick={() => {
-              if (confirm === 'reset') { update({ ...data, words: defaultWords() }); setPicked([]); setOpen(null); setConfirm(null) }
-              else removeCat(confirm)
-            }}>{confirm === 'reset' ? 'Put them back' : 'Remove'}</button>
-            <button class="secondary" onClick={() => setConfirm(null)}>Keep {confirm === 'reset' ? 'mine' : 'it'}</button>
-          </div>
+      {editing && (
+        <div class="row">
+          <button class="secondary" aria-pressed={!glyphs} onClick={() => update({ ...data, hideGlyphs: glyphs })}>
+            {glyphs ? 'Hide all glyphs' : 'Show glyphs'}
+          </button>
         </div>
       )}
 
@@ -970,7 +1000,8 @@ function WordsScreen({ data, update, onBack }: { data: Data; update: (d: Data) =
         {cats.map((c, i) => {
           const editingWord = open?.cat === c.id ? c.words.find((w) => w.id === open.id) : undefined
           return (
-            <section class="wcat" key={c.id} style={tint(c)}>
+            <section class={`wcat${added === c.id ? ' just-added' : ''}`} id={`wcat-${c.id}`} key={c.id} style={tint(c)}>
+              {added === c.id && <p class="added-note" role="status">Added {c.name}</p>}
               {editing ? <>
                 <div class="fav-group-head">
                   <GroupName key={c.name} name={c.name} onRename={(n) => update(renameWordCategory(data, c.id, n))} />
@@ -978,6 +1009,7 @@ function WordsScreen({ data, update, onBack }: { data: Data; update: (d: Data) =
                   <button class="x" aria-label={`Move ${c.name} down`} disabled={i === cats.length - 1} onClick={() => update(moveWordCategory(data, c.id, 1))}>↓</button>
                   <button class="x" aria-label={`Remove ${c.name}`} onClick={() => (c.words.length ? setConfirm(c) : removeCat(c))}>×</button>
                 </div>
+                {confirm && confirm !== 'reset' && confirm.id === c.id && confirmPanel}
                 <div class="wswatches">
                   {Object.entries(WORD_COLORS).map(([name, hex]) => (
                     <button key={name} class="wsw" style={`--k:${hex}`} aria-label={`${name} color for ${c.name}`} aria-pressed={c.color === name}
@@ -985,11 +1017,11 @@ function WordsScreen({ data, update, onBack }: { data: Data; update: (d: Data) =
                   ))}
                 </div>
               </> : <h2>{c.name}</h2>}
-              <div class={`wtiles${c.id === 'numbers' ? ' nums' : ''}${c.id === 'help' ? ' help' : ''}`}>
+              <div class={`wtiles${c.id === 'numbers' ? ' nums' : ''}`}>
                 {c.words.map((w) => (
                   <button key={w.id} class="wtile" aria-pressed={editing ? open?.id === w.id : picked.includes(w.id)}
                     onClick={() => (editing ? setOpen(open?.id === w.id ? null : { cat: c.id, id: w.id }) : toggle(w.id))}>
-                    <Glyph name={w.glyph} /><span>{w.text}</span>
+                    {glyphs && <Glyph name={w.glyph} />}<span>{w.text}</span>
                   </button>
                 ))}
               </div>
@@ -1005,14 +1037,16 @@ function WordsScreen({ data, update, onBack }: { data: Data; update: (d: Data) =
       </div>
 
       {editing && (
-        <div class="chips">
-          <Adder label="Add a category" text="category" onAdd={(n) => update(addWordCategory(data, n))} />
+        <div class="chips" id="wreset">
+          <Adder label="Add a category" text="category" onAdd={addCat} />
           <button class="secondary plain" onClick={() => setConfirm('reset')}>Put back the starter words</button>
         </div>
       )}
+      {editing && confirm === 'reset' && confirmPanel}
 
-      {big && <BigWords words={chosen} onClose={() => {
+      {big && <BigWords words={chosen} glyphs={glyphs} onClose={() => {
         setBig(false)
+        setAfterBig(true)
         if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
       }} />}
     </main>
@@ -1060,7 +1094,7 @@ function WordEditor({ data, cat, word, update, onClose }: {
 }
 
 /** The picked words across the whole screen, sized to fill it; a tap anywhere closes it. */
-function BigWords({ words, onClose }: { words: Picked[]; onClose: () => void }) {
+function BigWords({ words, glyphs, onClose }: { words: Picked[]; glyphs: boolean; onClose: () => void }) {
   const outer = useRef<HTMLDivElement>(null)
   const inner = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -1086,12 +1120,12 @@ function BigWords({ words, onClose }: { words: Picked[]; onClose: () => void }) 
     window.addEventListener('resize', fit)
     window.addEventListener('keydown', key)
     return () => { window.removeEventListener('resize', fit); window.removeEventListener('keydown', key) }
-  }, [words, onClose])
+  }, [words, glyphs, onClose])
   return (
     <div class="bigwords" ref={outer} role="button" tabIndex={0} aria-label="Close big words" onClick={onClose}>
       <div class="bigwords-in" ref={inner}>
         {words.map(({ w, c }) => (
-          <span key={w.id} class="bw" style={tint(c)}><Glyph name={w.glyph} /><span>{w.text}</span></span>
+          <span key={w.id} class="bw" style={tint(c)}>{glyphs && <Glyph name={w.glyph} />}<span>{w.text}</span></span>
         ))}
       </div>
       <span class="bigwords-hint">Tap anywhere to go back</span>

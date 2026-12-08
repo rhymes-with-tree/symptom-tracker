@@ -1099,18 +1099,33 @@ function BigWords({ words, glyphs, onClose }: { words: Picked[]; glyphs: boolean
       const o = outer.current, w = inner.current
       if (!o || !w) return
       const cs = getComputedStyle(o)
-      // A little spare room on every side, so the words never touch or run past the edge.
-      const W = (o.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * 0.94
-      const H = (o.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)) * 0.94
-      let lo = 12, hi = 600
-      while (hi - lo > 1) {
-        const m = (lo + hi) >> 1
-        w.style.fontSize = `${m}px`
-        const ok = w.scrollHeight <= H && w.scrollWidth <= W && Array.from(w.children).every((c) => c.scrollWidth <= c.clientWidth + 1)
-        if (ok) lo = m
-        else hi = m
+      // The screen's padding keeps spare room on every side (see .bigwords), so fit to exactly what's inside it.
+      const W = o.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+      const H = o.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)
+      const boxes = Array.from(w.children) as HTMLElement[]
+      const texts = Array.from(w.querySelectorAll('.bw > span:not(.gl)')) as HTMLElement[]
+      // The largest size at which everything fits, with each word box at most `limit` wide.
+      const largest = (limit: string) => {
+        boxes.forEach((b) => { b.style.maxWidth = limit })
+        let lo = 12, hi = 600
+        while (hi - lo > 1) {
+          const m = (lo + hi) >> 1
+          w.style.fontSize = `${m}px`
+          const ok = w.scrollHeight <= H + 1 && w.scrollWidth <= W + 1 &&
+            texts.every((t) => t.scrollWidth <= t.clientWidth + 1) && boxes.every((b) => b.scrollWidth <= b.clientWidth + 1)
+          if (ok) lo = m
+          else hi = m
+        }
+        return lo
       }
-      w.style.fontSize = `${lo}px`
+      // Try the boxes full width, then narrower so phrases break onto more lines, and keep whichever is biggest.
+      let best = { size: 0, limit: '100%' }
+      for (const limit of ['100%', '75%', '50%', '34%']) {
+        const size = largest(limit)
+        if (size > best.size) best = { size, limit }
+      }
+      boxes.forEach((b) => { b.style.maxWidth = best.limit })
+      w.style.fontSize = `${best.size}px`
     }
     fit()
     document.fonts?.ready.then(fit)

@@ -218,11 +218,13 @@ textarea.note { display: block; margin-top: 8px; min-height: 64px; field-sizing:
 .wglyphs { max-height: 220px; overflow: auto; }
 .wglyphs .iconbtn { color: var(--ink); font-size: 13px; }
 .bigwords { position: fixed; inset: 0; overflow: hidden; z-index: 50; background: var(--bg); display: flex; align-items: center; justify-content: center; cursor: pointer;
-  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(44px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+  padding: calc(max(12px, env(safe-area-inset-top)) + 3vmin) calc(max(12px, env(safe-area-inset-right)) + 3vmin)
+    calc(max(40px, env(safe-area-inset-bottom)) + 3vmin) calc(max(12px, env(safe-area-inset-left)) + 3vmin); }
 .bigwords-in { display: flex; flex-wrap: wrap; justify-content: center; gap: .25em; max-width: 100%; font-size: 48px; }
-.bw { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1em; padding: .2em .35em; border-radius: .25em;
+.bw { display: block; box-sizing: border-box; overflow-wrap: normal; word-break: normal; padding: .2em .35em; border-radius: .25em;
   background: color-mix(in srgb, var(--k) 24%, var(--bg)); border: max(3px, .04em) solid var(--k); font-weight: 700; line-height: 1.05; text-align: center; max-width: 100%; text-wrap: balance; }
-.bw .gl { font-size: 1.15em; }
+.bw .gl { font-size: 1.15em; display: block; margin: 0 auto .1em; }
+.bw > span:not(.gl) { display: block; }
 .bigwords-hint { position: absolute; left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom)); text-align: center; font-size: 15px; color: var(--muted); }
 
 .tile-edit { font-size: 13px; color: var(--muted); text-decoration: underline; }

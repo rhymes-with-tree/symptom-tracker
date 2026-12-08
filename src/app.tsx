@@ -1058,21 +1058,26 @@ function WordEditor({ data, cat, word, update, onClose }: {
 }) {
   const [text, setText] = useState(word.text)
   const [glyph, setGlyph] = useState(word.glyph)
+  const [pickGlyph, setPickGlyph] = useState(false)
   const others = (data.words ?? []).filter((c) => c.id !== cat.id)
   const at = cat.words.findIndex((w) => w.id === word.id)
   return (
     <div class="panel wedit">
       <label class="h2" for={`wt-${word.id}`}>Word</label>
       <input id={`wt-${word.id}`} value={text} onInput={(ev) => setText(ev.currentTarget.value)} />
-      <span class="h2">Glyph</span>
-      <div class="icons wglyphs">
+      <div class="row wglyph-row">
+        <span class="h2">Glyph</span>
+        {glyph ? <Glyph name={glyph} /> : <span class="muted">None</span>}
+        <button type="button" class="link" aria-expanded={pickGlyph} onClick={() => setPickGlyph(!pickGlyph)}>{pickGlyph ? 'Done' : 'Change'}</button>
+      </div>
+      {pickGlyph && <div class="icons wglyphs">
         <button type="button" class="iconbtn" aria-pressed={glyph === ''} onClick={() => setGlyph('')}>None</button>
         {WORD_GLYPHS.map((g) => (
           <button type="button" key={g} class="iconbtn" aria-label={g.replace(/_/g, ' ')} aria-pressed={glyph === g} onClick={() => setGlyph(g)}>
             <Glyph name={g} />
           </button>
         ))}
-      </div>
+      </div>}
       <div class="row">
         <button class="secondary" disabled={at <= 0} onClick={() => update(moveWord(data, cat.id, word.id, -1))}>↑ Earlier</button>
         <button class="secondary" disabled={at >= cat.words.length - 1} onClick={() => update(moveWord(data, cat.id, word.id, 1))}>↓ Later</button>

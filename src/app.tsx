@@ -863,10 +863,61 @@ function Backup({ data, onImport, onBack }: { data: Data; onImport: (d: Data) =>
   )
 }
 
-/** A Material Symbols glyph, drawn from its name; nothing when there's no glyph. */
+/** A glyph: a Material Symbols name drawn from the icon font, or an emoji the person typed. Nothing when there's none. */
 function Glyph({ name, size }: { name: string; size?: number }) {
   if (!name) return null
-  return <span class="gl" aria-hidden="true" style={size ? `font-size:${size}px` : undefined}>{name}</span>
+  const emoji = !isGlyphName(name)
+  return <span class={emoji ? 'gl emoji' : 'gl'} aria-hidden="true" style={size ? `font-size:${size}px` : undefined}>{name}</span>
+}
+
+const isGlyphName = (s: string) => /^[a-z0-9_]+$/.test(s)
+
+/** The first character someone typed or pasted, kept whole even when it's an emoji built from several code points. */
+function firstEmoji(s: string) {
+  const t = s.trim()
+  if (!t) return ''
+  const Seg = (Intl as unknown as { Segmenter?: new (l?: string, o?: { granularity: string }) => { segment: (x: string) => Iterable<{ segment: string }> } }).Segmenter
+  if (Seg) for (const { segment } of new Seg(undefined, { granularity: 'grapheme' }).segment(t)) return segment
+  return Array.from(t)[0]
+}
+
+let allGlyphNames: Promise<string[]> | null = null
+const loadGlyphNames = () => (allGlyphNames ??= import('./glyph-names').then((m) => m.default.split(' ')))
+
+/** The starter glyphs, a search through every Material Symbols glyph, and a box for any emoji. */
+function GlyphPicker({ glyph, onPick }: { glyph: string; onPick: (g: string) => void }) {
+  const [q, setQ] = useState('')
+  const [names, setNames] = useState<string[] | null>(null)
+  const query = q.trim().toLowerCase().replace(/[\s-]+/g, '_')
+  useEffect(() => { if (query) loadGlyphNames().then(setNames) }, [query])
+  const found = query && names
+    ? [...names.filter((n) => n.startsWith(query)), ...names.filter((n) => !n.startsWith(query) && n.includes(query))].slice(0, 60)
+    : null
+  const shown = found ?? WORD_GLYPHS
+  return (
+    <div class="wglyph-pick">
+      <div class="row wglyph-inputs">
+        <input type="search" aria-label="Search all glyphs" placeholder="Search glyphs" value={q} onInput={(ev) => setQ(ev.currentTarget.value)} />
+        <input class="wemoji" aria-label="Emoji" placeholder="Emoji" value={isGlyphName(glyph) ? '' : glyph}
+          onInput={(ev) => {
+            const e = firstEmoji(ev.currentTarget.value)
+            const ok = !!e && !/^[\x00-\x7F]+$/.test(e)
+            ev.currentTarget.value = ok ? e : ''
+            if (ok || !e) onPick(ok ? e : '')
+          }} />
+      </div>
+      <div class="icons wglyphs">
+        {!found && <button type="button" class="iconbtn" aria-pressed={glyph === ''} onClick={() => onPick('')}>None</button>}
+        {shown.map((g) => (
+          <button type="button" key={g} class="iconbtn" aria-label={g.replace(/_/g, ' ')} aria-pressed={glyph === g} onClick={() => onPick(g)}>
+            <Glyph name={g} />
+          </button>
+        ))}
+        {found && !found.length && <span class="muted">No glyphs match.</span>}
+        {query && !names && <span class="muted">Loading…</span>}
+      </div>
+    </div>
+  )
 }
 
 /** A word as a text box while editing; the new wording is kept when you leave the box or press Enter. */
@@ -1062,14 +1113,7 @@ function WordEditor({ data, cat, word, update, onClose }: {
         {glyph ? <Glyph name={glyph} /> : <span class="muted">None</span>}
         <button type="button" class="link" aria-expanded={pickGlyph} onClick={() => setPickGlyph(!pickGlyph)}>{pickGlyph ? 'Done' : 'Change'}</button>
       </div>
-      {pickGlyph && <div class="icons wglyphs">
-        <button type="button" class="iconbtn" aria-pressed={glyph === ''} onClick={() => setGlyph('')}>None</button>
-        {WORD_GLYPHS.map((g) => (
-          <button type="button" key={g} class="iconbtn" aria-label={g.replace(/_/g, ' ')} aria-pressed={glyph === g} onClick={() => setGlyph(g)}>
-            <Glyph name={g} />
-          </button>
-        ))}
-      </div>}
+      {pickGlyph && <GlyphPicker glyph={glyph} onPick={setGlyph} />}
       <div class="row">
         <button class="secondary" disabled={at <= 0} onClick={() => update(moveWord(data, cat.id, word.id, -1))}>↑ Earlier</button>
         <button class="secondary" disabled={at >= cat.words.length - 1} onClick={() => update(moveWord(data, cat.id, word.id, 1))}>↓ Later</button>

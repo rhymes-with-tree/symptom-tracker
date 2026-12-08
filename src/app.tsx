@@ -920,7 +920,6 @@ function WordsScreen({ data, update, onBack }: { data: Data; update: (d: Data) =
   const [big, setBig] = useState(false)
   const [open, setOpen] = useState<{ cat: string; id: string } | null>(null)
   const [confirm, setConfirm] = useState<WordCategory | 'reset' | null>(null)
-  const [afterBig, setAfterBig] = useState(false)
   const [added, setAdded] = useState<string | null>(null)
   const glyphs = !data.hideGlyphs
   useEffect(() => {
@@ -932,7 +931,7 @@ function WordsScreen({ data, update, onBack }: { data: Data; update: (d: Data) =
   }, [confirm])
   const all = cats.flatMap((c) => c.words.map((w) => ({ w, c })))
   const chosen = picked.map((id) => all.find((x) => x.w.id === id)).filter((x): x is Picked => !!x)
-  const toggle = (id: string) => { setAfterBig(false); setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]) }
+  const toggle = (id: string) => { setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]) }
   const showBig = () => {
     setBig(true)
     document.documentElement.requestFullscreen?.().catch(() => {})
@@ -963,7 +962,7 @@ function WordsScreen({ data, update, onBack }: { data: Data; update: (d: Data) =
   return (
     <main class="app words-page">
       <Header title="Word Support" onBack={onBack}
-        right={<button class="link" onClick={() => { setEditing(!editing); setOpen(null); setConfirm(null); setAdded(null); setAfterBig(false) }}>{editing ? 'Done' : 'Edit'}</button>} />
+        right={<button class="link" onClick={() => { setEditing(!editing); setOpen(null); setConfirm(null); setAdded(null) }}>{editing ? 'Done' : 'Edit'}</button>} />
 
       {!editing && (
         <div class="words-bar">
@@ -974,17 +973,10 @@ function WordsScreen({ data, update, onBack }: { data: Data; update: (d: Data) =
               </button>
             )) : <span class="hint">Tap words to pick them, then Show big.</span>}
           </div>
-          {afterBig && chosen.length ? (
-            <div class="row after-big">
-              <button class="primary" onClick={() => { setPicked([]); setAfterBig(false) }}>Clear</button>
-              <button class="secondary" onClick={() => setAfterBig(false)}>Keep text</button>
-            </div>
-          ) : (
-            <div class="row words-actions">
-              <button class="primary" disabled={!chosen.length} onClick={showBig}>Show big</button>
-              <button class="secondary" disabled={!chosen.length} onClick={() => setPicked([])}>Clear</button>
-            </div>
-          )}
+          <div class="row words-actions">
+            <button class="primary" disabled={!chosen.length} onClick={showBig}>Show big</button>
+            <button class="secondary" disabled={!chosen.length} onClick={() => setPicked([])}>Clear</button>
+          </div>
         </div>
       )}
       {editing && <p class="hint">Tap a word to change its wording or glyph, or to move it. Tap a category name to rename it. Changes are saved on this device.</p>}
@@ -1046,7 +1038,7 @@ function WordsScreen({ data, update, onBack }: { data: Data; update: (d: Data) =
 
       {big && <BigWords words={chosen} glyphs={glyphs} onClose={() => {
         setBig(false)
-        setAfterBig(true)
+        setPicked([])
         if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
       }} />}
     </main>
@@ -1107,8 +1099,9 @@ function BigWords({ words, glyphs, onClose }: { words: Picked[]; glyphs: boolean
       const o = outer.current, w = inner.current
       if (!o || !w) return
       const cs = getComputedStyle(o)
-      const W = o.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
-      const H = o.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)
+      // A little spare room on every side, so the words never touch or run past the edge.
+      const W = (o.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * 0.94
+      const H = (o.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)) * 0.94
       let lo = 12, hi = 600
       while (hi - lo > 1) {
         const m = (lo + hi) >> 1
@@ -1121,10 +1114,25 @@ function BigWords({ words, glyphs, onClose }: { words: Picked[]; glyphs: boolean
     }
     fit()
     document.fonts?.ready.then(fit)
+    // Phones report the new size at different moments when turned sideways, so fit again
+    // whenever the screen's box changes, and once more after the turn settles.
+    const timers: number[] = []
+    const refit = () => { fit(); requestAnimationFrame(fit); timers.push(window.setTimeout(fit, 350)) }
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(refit) : null
+    if (outer.current) ro?.observe(outer.current)
     const key = (ev: KeyboardEvent) => { if (ev.key === 'Escape') onClose() }
-    window.addEventListener('resize', fit)
+    window.addEventListener('resize', refit)
+    window.addEventListener('orientationchange', refit)
+    window.visualViewport?.addEventListener('resize', refit)
     window.addEventListener('keydown', key)
-    return () => { window.removeEventListener('resize', fit); window.removeEventListener('keydown', key) }
+    return () => {
+      ro?.disconnect()
+      timers.forEach(clearTimeout)
+      window.removeEventListener('resize', refit)
+      window.removeEventListener('orientationchange', refit)
+      window.visualViewport?.removeEventListener('resize', refit)
+      window.removeEventListener('keydown', key)
+    }
   }, [words, glyphs, onClose])
   return (
     <div class="bigwords" ref={outer} role="button" tabIndex={0} aria-label="Close big words" onClick={onClose}>

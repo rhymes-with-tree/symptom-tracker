@@ -126,9 +126,12 @@ export const SENSES: Sense[] = [
     { name: '', items: ['Pressure', 'Weight on Me', 'Weighted Blanket', 'No Pressure', 'Lifting Heavy Things', 'Pushing or Pulling'] },
   ] },
   { id: 'inside', name: 'Inside My Body', icon: 'stomach', groups: [
-    { name: '', items: ['Noticing Hunger', 'Noticing Thirst', 'Noticing I Need the Bathroom', 'Feeling My Heartbeat', 'Feeling Full', 'Feeling Tired'] },
+    { name: '', items: ['Feeling Full', 'A Little Hungry', 'Butterflies in My Stomach', 'Heart Pounding After Exercise', 'Slow, Deep Breaths', 'A Good Stretch', 'Tired Muscles', 'Feeling Sleepy', 'Warm Inside After a Hot Drink', 'Cold Water When Thirsty'] },
   ] },
 ]
+
+/** Inside My Body starter items from before they were reworded; liked or disliked ones become your own. */
+const OLD_INSIDE = ['Noticing Hunger', 'Noticing Thirst', 'Noticing I Need the Bathroom', 'Feeling My Heartbeat', 'Feeling Tired']
 
 const sameItem = (a: SenseItem, b: { sense: string; group: string; name: string }) =>
   a.sense === b.sense && a.group === b.group && a.name.toLowerCase() === b.name.toLowerCase()
@@ -369,6 +372,10 @@ export function isData(x: unknown): x is Data {
 export function upgrade(d: Data): Data {
   let out: Data = Array.isArray(d.patterns) ? d : { ...d, patterns: [] }
   if (!Array.isArray(out.senses)) out = { ...out, senses: [] }
+  const oldInside = (x: SenseItem) => x.sense === 'inside' && OLD_INSIDE.some((n) => n.toLowerCase() === x.name.toLowerCase())
+  if (out.senses.some((x) => oldInside(x) && !x.mine)) {
+    out = { ...out, senses: out.senses.flatMap((x) => !oldInside(x) || x.mine ? [x] : x.pref ? [{ ...x, mine: true }] : []) }
+  }
   if (!Array.isArray(out.favorites)) out = { ...out, favorites: defaultFavorites() }
   if (!Array.isArray(out.words)) out = { ...out, words: defaultWords() }
   if (!out.helpFirst) {

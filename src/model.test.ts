@@ -326,3 +326,17 @@ describe('category words', () => {
     expect(trackerWords(d, 'migraine').triggers).not.toContain('Wine')
   })
 })
+
+describe('reworded Inside My Body', () => {
+  it('keeps old marked items as your own and drops old deleted ones', async () => {
+    const { defaultData, upgrade, senseGroupItems, SENSES } = await import('./model')
+    const d = { ...defaultData(), senses: [
+      { sense: 'inside', group: '', name: 'Noticing Hunger', pref: 'like' as const },
+      { sense: 'inside', group: '', name: 'Feeling Tired', hidden: true },
+    ] }
+    const u = upgrade(d)
+    expect(u.senses).toEqual([{ sense: 'inside', group: '', name: 'Noticing Hunger', pref: 'like', mine: true }])
+    const starters = SENSES.find((s) => s.id === 'inside')!.groups[0].items
+    expect(senseGroupItems(u, 'inside', '', starters)).toContain('Noticing Hunger')
+  })
+})

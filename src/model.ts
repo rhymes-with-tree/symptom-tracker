@@ -81,6 +81,8 @@ export interface Data {
   favorites: FavoriteList[]
   /** Set once the first-time note about the examples is closed. */
   introDone?: boolean
+  /** My Senses shows only likes when set. */
+  hideDislikes?: boolean
   /** Set once the default good-things category has been offered, so removing it sticks. */
   goodAdded?: boolean
   /** Set once the Sensory example category has been offered. */

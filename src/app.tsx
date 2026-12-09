@@ -69,7 +69,7 @@ export function App() {
       return <PatternsScreen data={data} update={update} onBack={home} onAdd={(trackerId) => setScreen({ name: 'addPattern', trackerId })}
         onShow={(ids, label) => setScreen({ name: 'events', only: { ids, label } })} />
     case 'senses':
-      return <SensesScreen data={data} onBack={home} onOpen={(id) => setScreen({ name: 'sense', id })} />
+      return <SensesScreen data={data} update={update} onBack={home} onOpen={(id) => setScreen({ name: 'sense', id })} />
     case 'sense':
       return <SenseScreen data={data} id={screen.id} update={update} onBack={() => setScreen({ name: 'senses' })} />
     case 'favorites':
@@ -427,10 +427,12 @@ function Events({ data, only, onEdit, onNotice, onClear, onBack }: {
   )
 }
 
-function SensesScreen({ data, onBack, onOpen }: { data: Data; onBack: () => void; onOpen: (id: string) => void }) {
+function SensesScreen({ data, update, onBack, onOpen }: { data: Data; update: (d: Data) => void; onBack: () => void; onOpen: (id: string) => void }) {
+  const hide = !!data.hideDislikes
   return (
     <main class="app senses-page">
-      <Header title="Senses" onBack={onBack} />
+      <Header title="Senses" onBack={onBack}
+        right={<button class="link" aria-pressed={hide} onClick={() => update({ ...data, hideDislikes: !hide })}>{hide ? 'Show dislikes' : 'Hide dislikes'}</button>} />
       {SENSES.map((s) => {
         const marked = (pref: SensePref) => data.senses.filter((x) => x.sense === s.id && x.pref === pref).map((x) => lc(x.name))
         const likes = marked('like'), dislikes = marked('dislike')
@@ -441,7 +443,7 @@ function SensesScreen({ data, onBack, onOpen }: { data: Data; onBack: () => void
               <span class="chev" aria-hidden="true">›</span>
             </button>
             {likes.length > 0 && <p><span class="tag like">Like</span> {likes.join(', ')}</p>}
-            {dislikes.length > 0 && <p><span class="tag dislike">Dislike</span> {dislikes.join(', ')}</p>}
+            {!hide && dislikes.length > 0 && <p><span class="tag dislike">Dislike</span> {dislikes.join(', ')}</p>}
           </article>
         )
       })}

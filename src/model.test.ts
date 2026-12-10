@@ -292,6 +292,10 @@ describe('word support', () => {
     expect('group' in ans(d).words[2]).toBe(false)
     expect(wordGroups(ans(d).words)).toHaveLength(1)
     expect(wordGroups([])).toEqual([])
+    d = styleWord(d, 'answers', yes.id, { size: 'big' })
+    expect(ans(d).words[0].size).toBe('big')
+    d = styleWord(d, 'answers', yes.id, { size: '' })
+    expect('size' in ans(d).words[0]).toBe(false)
   })
 
   it('adds, renames, recolors, orders and removes categories', async () => {

@@ -403,8 +403,12 @@ export function upgrade(d: Data): Data {
   return out
 }
 
-/** One word on My Word Support, with a Material Symbols glyph name ('' for none). */
-export interface Word { id: string; text: string; glyph: string }
+/**
+ * One word on My Word Support, with a Material Symbols glyph name ('' for none).
+ * color is a WORD_COLORS name that overrides the category's; group starts a new cluster of tiles;
+ * space leaves a small gap before the tile.
+ */
+export interface Word { id: string; text: string; glyph: string; color?: string; group?: boolean; space?: boolean }
 /** A group of words, tinted with one of WORD_COLORS. */
 export interface WordCategory { id: string; name: string; color: string; words: Word[] }
 
@@ -457,6 +461,28 @@ export const addWord = (d: Data, cat: string, text: string): Data => mapCat(d, c
 export const editWord = (d: Data, cat: string, id: string, text: string, glyph: string): Data => mapCat(d, cat, (c) => ({
   ...c, words: c.words.map((w) => (w.id === id ? { ...w, text: text.trim() || w.text, glyph } : w)),
 }))
+
+/** How a word sits among the others: its own color (or '' to match the category), a new group, a space before it. */
+export interface WordLook { color?: string; group?: boolean; space?: boolean }
+
+/** Changes a word's color, group or space; leaving something out keeps it as it was. */
+export const styleWord = (d: Data, cat: string, id: string, look: WordLook): Data => mapCat(d, cat, (c) => ({
+  ...c, words: c.words.map((w) => {
+    if (w.id !== id) return w
+    const out: Word = { ...w }
+    if (look.color !== undefined) { if (WORD_COLORS[look.color]) out.color = look.color; else delete out.color }
+    if (look.group !== undefined) { if (look.group) out.group = true; else delete out.group }
+    if (look.space !== undefined) { if (look.space) out.space = true; else delete out.space }
+    return out
+  }),
+}))
+
+/** Splits a category's words into its groups; the first word always starts the first group. */
+export function wordGroups(words: Word[]): Word[][] {
+  const out: Word[][] = []
+  words.forEach((w, i) => { if (i === 0 || w.group) out.push([w]); else out[out.length - 1].push(w) })
+  return out
+}
 
 export const removeWord = (d: Data, cat: string, id: string): Data =>
   mapCat(d, cat, (c) => ({ ...c, words: c.words.filter((w) => w.id !== id) }))

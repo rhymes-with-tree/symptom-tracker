@@ -273,6 +273,27 @@ describe('word support', () => {
     expect(d.words!.find((c) => c.id === 'answers')!.words.some((w) => w.id === id)).toBe(false)
   })
 
+  it('gives a word its own color, a new group or a space, and groups the words', async () => {
+    const { styleWord, wordGroups } = await import('./model')
+    const ans = (d: ReturnType<typeof defaultData>) => d.words!.find((c) => c.id === 'answers')!
+    let d = defaultData()
+    const [yes, no, idk] = ans(d).words
+    d = styleWord(d, 'answers', no.id, { color: 'plum' })
+    d = styleWord(d, 'answers', idk.id, { group: true, space: true })
+    expect(ans(d).words[1].color).toBe('plum')
+    expect(ans(d).words[2]).toMatchObject({ group: true, space: true })
+    expect(wordGroups(ans(d).words).map((g) => g.map((w) => w.text))).toEqual([['Yes', 'No'], ["I don't know"]])
+    d = styleWord(d, 'answers', no.id, { color: '' })
+    d = styleWord(d, 'answers', idk.id, { group: false })
+    d = styleWord(d, 'answers', yes.id, { color: 'not-a-color' })
+    expect('color' in ans(d).words[1]).toBe(false)
+    expect('color' in ans(d).words[0]).toBe(false)
+    expect(ans(d).words[2]).toMatchObject({ space: true })
+    expect('group' in ans(d).words[2]).toBe(false)
+    expect(wordGroups(ans(d).words)).toHaveLength(1)
+    expect(wordGroups([])).toEqual([])
+  })
+
   it('adds, renames, recolors, orders and removes categories', async () => {
     const { addWordCategory, renameWordCategory, recolorWordCategory, moveWordCategory, removeWordCategory } = await import('./model')
     let d = addWordCategory(defaultData(), 'Places')

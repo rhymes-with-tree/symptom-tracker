@@ -4,7 +4,7 @@ import {
   EFFECTS, SENSES, addFavorite, addFavoriteList, moveFavorite, removeFavorite, removeFavoriteList, addFavoriteGroup, moveFavoriteGroup, removeFavoriteGroup, renameFavoriteGroup, moveFavoriteTo, favoriteCount, type FavoriteList, type FavoriteGroup, SEVERITIES, addSenseItem, cleanNotes, prefOf, removeSenseItem, senseGroupItems, setSensePref, effectLabel, severityLabel, effectPattern, evidence, hasExamples, newId, STARTERS, vocabulary, withoutExamples,
   type Data, type Effect, type SensePref, type Entry, type NoteSection, type Pattern, type Severity, type Tracker,
   WORD_COLORS, WORD_GLYPHS, addWord, addWordCategory, defaultWords, editWord, moveWord, moveWordCategory, moveWordTo, recolorWordCategory,
-  removeWord, removeWordCategory, renameWordCategory, type Word, type WordCategory,
+  removeWord, removeWordCategory, renameWordCategory, styleWord, wordGroups, type Word, type WordCategory,
   addTrackerWord, moveTrackerWord, removeTrackerWord, rememberWords, renameTrackerWord, trackerWords, type WordSection,
 } from './model'
 import { exportFile, importFile, load, save } from './store'
@@ -963,7 +963,7 @@ function TrackerWordsScreen({ data, id, update, onBack }: { data: Data; id: stri
   )
 }
 
-const tint = (c: WordCategory) => `--k:${WORD_COLORS[c.color] ?? WORD_COLORS.blue}`
+const tint = (c: WordCategory, w?: Word) => `--k:${WORD_COLORS[w?.color ?? ''] ?? WORD_COLORS[c.color] ?? WORD_COLORS.blue}`
 type Picked = { w: Word; c: WordCategory }
 
 function WordsScreen({ data, update, onBack }: { data: Data; update: (d: Data) => void; onBack: () => void }) {
@@ -1021,7 +1021,7 @@ function WordsScreen({ data, update, onBack }: { data: Data; update: (d: Data) =
         <div class="words-bar">
           <div class="words-picked">
             {chosen.length ? chosen.map(({ w, c }) => (
-              <button key={w.id} class="wchip" style={tint(c)} aria-label={`Unpick ${w.text}`} onClick={() => toggle(w.id)}>
+              <button key={w.id} class="wchip" style={tint(c, w)} aria-label={`Unpick ${w.text}`} onClick={() => toggle(w.id)}>
                 {glyphs && <Glyph name={w.glyph} />}{w.text}
               </button>
             )) : <span class="hint">Tap words to pick them, then Show big.</span>}
@@ -1032,7 +1032,7 @@ function WordsScreen({ data, update, onBack }: { data: Data; update: (d: Data) =
           </div>
         </div>
       )}
-      {editing && <p class="hint">Tap a word to change its wording or glyph, or to move it. Tap a category name to rename it. Changes are saved on this device.</p>}
+      {editing && <p class="hint">Tap a word to change its wording, glyph, color or spacing, or to move it. Tap a category name to rename it. Changes are saved on this device.</p>}
       {editing && (
         <div class="row">
           <button class="secondary" aria-pressed={!glyphs} onClick={() => update({ ...data, hideGlyphs: glyphs })}>
@@ -1062,12 +1062,23 @@ function WordsScreen({ data, update, onBack }: { data: Data; update: (d: Data) =
                   ))}
                 </div>
               </> : <h2>{c.name}</h2>}
-              <div class={`wtiles${c.id === 'numbers' ? ' nums' : ''}`}>
-                {c.words.map((w) => (
-                  <button key={w.id} class="wtile" aria-pressed={editing ? open?.id === w.id : picked.includes(w.id)}
-                    onClick={() => (editing ? setOpen(open?.id === w.id ? null : { cat: c.id, id: w.id }) : toggle(w.id))}>
-                    {glyphs && <Glyph name={w.glyph} />}<span>{w.text}</span>
-                  </button>
+              <div class="wgroups">
+                {wordGroups(c.words).map((g) => (
+                  <div key={g[0].id} class={`wtiles${c.id === 'numbers' ? ' nums' : ''}`}>
+                    {g.map((w, j) => {
+                      const bare = !glyphs || !w.glyph
+                      return (
+                        <Fragment key={w.id}>
+                          {w.space && j > 0 && <span class="wspace" aria-hidden="true" />}
+                          <button class={`wtile${bare ? ' bare' : ''}`} style={w.color ? tint(c, w) : undefined}
+                            aria-pressed={editing ? open?.id === w.id : picked.includes(w.id)}
+                            onClick={() => (editing ? setOpen(open?.id === w.id ? null : { cat: c.id, id: w.id }) : toggle(w.id))}>
+                            {!bare && <Glyph name={w.glyph} />}<span>{w.text}</span>
+                          </button>
+                        </Fragment>
+                      )
+                    })}
+                  </div>
                 ))}
               </div>
               {editing && editingWord && (
@@ -1116,6 +1127,21 @@ function WordEditor({ data, cat, word, update, onClose }: {
         <button type="button" class="link" aria-expanded={pickGlyph} onClick={() => setPickGlyph(!pickGlyph)}>{pickGlyph ? 'Done' : 'Change'}</button>
       </div>
       {pickGlyph && <GlyphPicker glyph={glyph} onPick={setGlyph} />}
+      <span class="h2">Color</span>
+      <div class="wswatches">
+        {Object.entries(WORD_COLORS).map(([name, hex]) => (
+          <button key={name} type="button" class="wsw" style={`--k:${hex}`} aria-label={`${name} color for ${word.text}`}
+            aria-pressed={(word.color ?? cat.color) === name}
+            onClick={() => update(styleWord(data, cat.id, word.id, { color: name === cat.color ? '' : name }))} />
+        ))}
+        {word.color && <button type="button" class="link" onClick={() => update(styleWord(data, cat.id, word.id, { color: '' }))}>Match {cat.name}</button>}
+      </div>
+      <div class="row">
+        <button class="secondary" aria-pressed={!!word.group} disabled={at <= 0}
+          onClick={() => update(styleWord(data, cat.id, word.id, { group: !word.group }))}>New group</button>
+        <button class="secondary" aria-pressed={!!word.space} disabled={at <= 0}
+          onClick={() => update(styleWord(data, cat.id, word.id, { space: !word.space }))}>Space before</button>
+      </div>
       <div class="row">
         <button class="secondary" disabled={at <= 0} onClick={() => update(moveWord(data, cat.id, word.id, -1))}>↑ Earlier</button>
         <button class="secondary" disabled={at >= cat.words.length - 1} onClick={() => update(moveWord(data, cat.id, word.id, 1))}>↓ Later</button>
@@ -1199,7 +1225,7 @@ function BigWords({ words, glyphs, onClose }: { words: Picked[]; glyphs: boolean
     <div class="bigwords" ref={outer} role="button" tabIndex={0} aria-label="Close big words" onClick={onClose}>
       <div class="bigwords-in" ref={inner}>
         {words.map(({ w, c }) => (
-          <span key={w.id} class="bw" style={tint(c)}>{glyphs && <Glyph name={w.glyph} />}<span>{w.text}</span></span>
+          <span key={w.id} class="bw" style={tint(c, w)}>{glyphs && <Glyph name={w.glyph} />}<span>{w.text}</span></span>
         ))}
       </div>
       <span class="bigwords-hint">Tap anywhere to go back</span>

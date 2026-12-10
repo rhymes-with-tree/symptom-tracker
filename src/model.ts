@@ -410,7 +410,7 @@ export function upgrade(d: Data): Data {
 /**
  * One word on My Word Support, with a Material Symbols glyph name ('' for none).
  * color is a WORD_COLORS name that overrides the category's; group starts a new cluster of tiles;
- * space leaves a small gap before the tile; size is a WORD_SIZES name (left out for normal); fill colors the whole
+ * space starts a new row with a small gap above it; size is a WORD_SIZES name (left out for normal); fill colors the whole
  * tile in; even (on a group's first word) shares the row out evenly between that group's tiles. A line break in text is kept on the tile.
  */
 export interface Word {
@@ -516,7 +516,7 @@ export const editWord = (d: Data, cat: string, id: string, text: string, glyph: 
   ...c, words: c.words.map((w) => (w.id === id ? { ...w, text: text.trim() || w.text, glyph } : w)),
 }))
 
-/** How a word sits among the others: its own color (or '' to match the category), a new group, a space before it, its text size ('' for normal), filled, even widths. */
+/** How a word sits among the others: its own color (or '' to match the category), a new group, a space above it, its text size ('' for normal), filled, even widths. */
 export interface WordLook { color?: string; group?: boolean; space?: boolean; size?: string; fill?: boolean; even?: boolean }
 
 /** Changes a word's color, group, space or size; leaving something out keeps it as it was. */
@@ -533,6 +533,13 @@ export const styleWord = (d: Data, cat: string, id: string, look: WordLook): Dat
     return out
   }),
 }))
+
+/** Splits a group's words into rows wherever a word has space above it. */
+export function wordRows(words: Word[]): Word[][] {
+  const out: Word[][] = []
+  words.forEach((w, i) => { if (i === 0 || w.space) out.push([w]); else out[out.length - 1].push(w) })
+  return out
+}
 
 /** Splits a category's words into its groups; the first word always starts the first group. */
 export function wordGroups(words: Word[]): Word[][] {

@@ -292,6 +292,8 @@ describe('word support', () => {
     expect('group' in ans(d).words[2]).toBe(false)
     expect(wordGroups(ans(d).words)).toHaveLength(1)
     expect(wordGroups([])).toEqual([])
+    const { wordRows } = await import('./model')
+    expect(wordRows(ans(d).words).map((r) => r.map((w) => w.text))).toEqual([['Yes', 'No'], ["I don't know"]])
     d = styleWord(d, 'answers', yes.id, { size: 'big' })
     expect(ans(d).words[0].size).toBe('big')
     d = styleWord(d, 'answers', yes.id, { size: '' })

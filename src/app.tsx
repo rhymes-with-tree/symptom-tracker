@@ -4,7 +4,7 @@ import {
   EFFECTS, SENSES, addFavorite, addFavoriteList, moveFavorite, removeFavorite, removeFavoriteList, addFavoriteGroup, moveFavoriteGroup, removeFavoriteGroup, renameFavoriteGroup, moveFavoriteTo, favoriteCount, type FavoriteList, type FavoriteGroup, SEVERITIES, addSenseItem, cleanNotes, prefOf, removeSenseItem, senseGroupItems, setSensePref, effectLabel, severityLabel, effectPattern, evidence, hasExamples, newId, STARTERS, vocabulary, withoutExamples,
   type Data, type Effect, type SensePref, type Entry, type NoteSection, type Pattern, type Severity, type Tracker,
   WORD_COLORS, WORD_GLYPHS, WORD_SIZES, addWord, addWordCategory, editWord, moveWord, moveWordCategory, moveWordTo, recolorWordCategory,
-  removeWord, removeWordCategory, renameWordCategory, styleWord, wordGroups, WORD_TEMPLATES, applyWordTemplate, type Word, type WordCategory,
+  removeWord, removeWordCategory, renameWordCategory, styleWord, wordGroups, wordRows, WORD_TEMPLATES, applyWordTemplate, type Word, type WordCategory,
   addTrackerWord, moveTrackerWord, removeTrackerWord, rememberWords, renameTrackerWord, trackerWords, type WordSection,
 } from './model'
 import { exportFile, importFile, load, save } from './store'
@@ -1076,23 +1076,27 @@ function WordsScreen({ data, update, onBack }: { data: Data; update: (d: Data) =
                 </div>
               </> : names && <h2>{c.name}</h2>}
               <div class="wgroups">
-                {wordGroups(c.words).map((g) => (
-                  <div key={g[0].id} class={`wtiles${g.every((w) => /^\d+$/.test(w.text)) ? ' nums' : ''}${g[0].even ? ' even' : ''}`}>
-                    {g.map((w, j) => {
-                      const bare = !glyphs || !w.glyph
-                      return (
-                        <Fragment key={w.id}>
-                          {w.space && j > 0 && <span class="wspace" aria-hidden="true" />}
-                          <button class={`wtile${bare ? ' bare' : ''}${w.fill ? ' fill' : ''}`} style={wordStyle(c, w)}
-                            aria-pressed={editing ? open?.id === w.id : picked.includes(w.id)}
-                            onClick={() => (editing ? setOpen(open?.id === w.id ? null : { cat: c.id, id: w.id }) : toggle(w.id))}>
-                            {!bare && <Glyph name={w.glyph} />}<span>{w.text}</span>
-                          </button>
-                        </Fragment>
-                      )
-                    })}
-                  </div>
-                ))}
+                {wordGroups(c.words).map((g) => {
+                  const cls = `wtiles${g.every((w) => /^\d+$/.test(w.text)) ? ' nums' : ''}${g[0].even ? ' even' : ''}`
+                  return (
+                    <div key={g[0].id} class="wgroup">
+                      {wordRows(g).map((row) => (
+                        <div key={row[0].id} class={cls}>
+                          {row.map((w) => {
+                            const bare = !glyphs || !w.glyph
+                            return (
+                              <button key={w.id} class={`wtile${bare ? ' bare' : ''}${w.fill ? ' fill' : ''}`} style={wordStyle(c, w)}
+                                aria-pressed={editing ? open?.id === w.id : picked.includes(w.id)}
+                                onClick={() => (editing ? setOpen(open?.id === w.id ? null : { cat: c.id, id: w.id }) : toggle(w.id))}>
+                                {!bare && <Glyph name={w.glyph} />}<span>{w.text}</span>
+                              </button>
+                            )
+                          })}
+                        </div>
+                      ))}
+                    </div>
+                  )
+                })}
               </div>
               {editing && editingWord && (
                 <WordEditor key={editingWord.id} data={data} cat={c} word={editingWord} update={update} onClose={() => setOpen(null)} />
@@ -1167,7 +1171,7 @@ function WordEditor({ data, cat, word, update, onClose }: {
         <button class="secondary" aria-pressed={!!word.group} disabled={at <= 0}
           onClick={() => update(styleWord(data, cat.id, word.id, { group: !word.group }))}>New group</button>
         <button class="secondary" aria-pressed={!!word.space} disabled={at <= 0}
-          onClick={() => update(styleWord(data, cat.id, word.id, { space: !word.space }))}>Space before</button>
+          onClick={() => update(styleWord(data, cat.id, word.id, { space: !word.space }))}>Space above</button>
         <button class="secondary" aria-pressed={!!word.fill}
           onClick={() => update(styleWord(data, cat.id, word.id, { fill: !word.fill }))}>Filled</button>
         {(at === 0 || word.group) && <button class="secondary" aria-pressed={!!word.even}

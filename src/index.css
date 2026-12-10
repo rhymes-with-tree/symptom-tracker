@@ -214,8 +214,8 @@ textarea.note { display: block; margin-top: 8px; min-height: 64px; field-sizing:
 /* A tile with no glyph showing: as short as a row of text, and only as wide as its words. */
 .wtile.bare { min-height: 48px; min-width: 0; padding: 6px 14px; }
 .wtiles.nums .wtile.bare { min-width: calc((100% - 30px) / 6); min-height: 52px; padding: 6px; }
-/* Space before: a small gap that doesn't grow. */
-.wspace { flex: none; width: 18px; }
+/* Space above: the word starts a new row, with a little more room above it than between rows. */
+.wgroup { display: flex; flex-direction: column; gap: 12px; }
 .wtile .gl { font-size: calc(26px * var(--fs, 1)); }
 .wsizes > * { flex: 1 1 0; padding: 0 8px; }
 .wedit .secondary[aria-pressed='true'] { background: var(--words); color: #fff; }
@@ -261,6 +261,7 @@ textarea.note { display: block; margin-top: 8px; min-height: 64px; field-sizing:
 .words-page.outlined .wcats { columns: auto; max-width: 440px; margin: 0 auto; }
 .words-page.outlined .wcat { background: none; border: none; padding: 0 4px; margin: 0 0 40px; gap: 10px; }
 .words-page.outlined .wgroups { gap: 12px; }
+.words-page.outlined .wgroup { gap: 22px; }
 .words-page.outlined .wtiles { justify-content: center; gap: 12px 14px; }
 .words-page.outlined .wtiles::after { display: none; }
 .words-page.outlined .wtile { background: #fff; color: #000; border: 2px solid var(--k); border-radius: 6px; font-weight: 700; font-size: calc(16px * var(--fs, 1));

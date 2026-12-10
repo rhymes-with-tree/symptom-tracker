@@ -238,7 +238,7 @@ textarea.note { display: block; margin-top: 8px; min-height: 64px; field-sizing:
 .bw { display: block; box-sizing: border-box; overflow-wrap: normal; word-break: normal; padding: .2em .35em; border-radius: .25em;
   background: color-mix(in srgb, var(--k) 24%, var(--bg)); border: max(3px, .04em) solid var(--k); font-weight: 700; line-height: 1.05; text-align: center; max-width: 100%; text-wrap: balance; }
 .bw .gl { font-size: 1.15em; display: block; margin: 0 auto .1em; }
-.bw > span:not(.gl) { display: block; }
+.bw > span:not(.gl) { display: block; white-space: pre-line; }
 .bigwords-hint { position: absolute; left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom)); text-align: center; font-size: 15px; color: var(--muted); }
 
 .tile-edit { font-size: 13px; color: var(--muted); text-decoration: underline; }
@@ -271,3 +271,4 @@ textarea.note { display: block; margin-top: 8px; min-height: 64px; field-sizing:
 .words-page.outlined .wtile[aria-pressed='true'] { background: color-mix(in srgb, var(--k) 30%, #fff); box-shadow: 0 0 0 3px var(--ink); }
 .words-page.outlined .wtile.fill[aria-pressed='true'] { background: var(--k); }
 .words-page.outlined .wchip { background: #fff; color: #000; border-radius: 8px; }
+.wchip span { white-space: pre-line; }

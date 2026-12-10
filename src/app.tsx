@@ -963,8 +963,6 @@ function TrackerWordsScreen({ data, id, update, onBack }: { data: Data; id: stri
   )
 }
 
-/** A word's text with any line breaks turned into spaces, for places that wrap it themselves. */
-const oneLine = (t: string) => t.replace(/\s*\n\s*/g, ' ')
 const tint = (c: WordCategory, w?: Word) => `--k:${WORD_COLORS[w?.color ?? ''] ?? WORD_COLORS[c.color] ?? WORD_COLORS.blue}`
 type Picked = { w: Word; c: WordCategory }
 /** A tile's own color and text size, when the word has them. */
@@ -1031,7 +1029,7 @@ function WordsScreen({ data, update, onBack }: { data: Data; update: (d: Data) =
           <div class="words-picked">
             {chosen.length ? chosen.map(({ w, c }) => (
               <button key={w.id} class="wchip" style={tint(c, w)} aria-label={`Unpick ${w.text}`} onClick={() => toggle(w.id)}>
-                {glyphs && <Glyph name={w.glyph} />}{oneLine(w.text)}
+                {glyphs && <Glyph name={w.glyph} />}<span>{w.text}</span>
               </button>
             )) : <span class="hint">Tap words to pick them, then Show big.</span>}
           </div>
@@ -1258,7 +1256,7 @@ function BigWords({ words, glyphs, onClose }: { words: Picked[]; glyphs: boolean
     <div class="bigwords" ref={outer} role="button" tabIndex={0} aria-label="Close big words" onClick={onClose}>
       <div class="bigwords-in" ref={inner}>
         {words.map(({ w, c }) => (
-          <span key={w.id} class="bw" style={tint(c, w)}>{glyphs && <Glyph name={w.glyph} />}<span>{oneLine(w.text)}</span></span>
+          <span key={w.id} class="bw" style={tint(c, w)}>{glyphs && <Glyph name={w.glyph} />}<span>{w.text}</span></span>
         ))}
       </div>
       <span class="bigwords-hint">Tap anywhere to go back</span>

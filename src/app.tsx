@@ -3,8 +3,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import {
   EFFECTS, SENSES, addFavorite, addFavoriteList, moveFavorite, removeFavorite, removeFavoriteList, addFavoriteGroup, moveFavoriteGroup, removeFavoriteGroup, renameFavoriteGroup, moveFavoriteTo, favoriteCount, type FavoriteList, type FavoriteGroup, SEVERITIES, addSenseItem, cleanNotes, prefOf, removeSenseItem, senseGroupItems, setSensePref, effectLabel, severityLabel, effectPattern, evidence, hasExamples, newId, STARTERS, vocabulary, withoutExamples,
   type Data, type Effect, type SensePref, type Entry, type NoteSection, type Pattern, type Severity, type Tracker,
-  WORD_COLORS, WORD_GLYPHS, addWord, addWordCategory, defaultWords, editWord, moveWord, moveWordCategory, moveWordTo, recolorWordCategory,
-  removeWord, removeWordCategory, renameWordCategory, styleWord, wordGroups, type Word, type WordCategory,
+  WORD_COLORS, WORD_GLYPHS, addWord, addWordCategory, editWord, moveWord, moveWordCategory, moveWordTo, recolorWordCategory,
+  removeWord, removeWordCategory, renameWordCategory, styleWord, wordGroups, WORD_TEMPLATES, applyWordTemplate, type Word, type WordCategory,
   addTrackerWord, moveTrackerWord, removeTrackerWord, rememberWords, renameTrackerWord, trackerWords, type WordSection,
 } from './model'
 import { exportFile, importFile, load, save } from './store'
@@ -963,6 +963,8 @@ function TrackerWordsScreen({ data, id, update, onBack }: { data: Data; id: stri
   )
 }
 
+/** A word's text with any line breaks turned into spaces, for places that wrap it themselves. */
+const oneLine = (t: string) => t.replace(/\s*\n\s*/g, ' ')
 const tint = (c: WordCategory, w?: Word) => `--k:${WORD_COLORS[w?.color ?? ''] ?? WORD_COLORS[c.color] ?? WORD_COLORS.blue}`
 type Picked = { w: Word; c: WordCategory }
 
@@ -973,8 +975,11 @@ function WordsScreen({ data, update, onBack }: { data: Data; update: (d: Data) =
   const [big, setBig] = useState(false)
   const [open, setOpen] = useState<{ cat: string; id: string } | null>(null)
   const [confirm, setConfirm] = useState<WordCategory | 'reset' | null>(null)
+  const [template, setTemplate] = useState(WORD_TEMPLATES[0].id)
   const [added, setAdded] = useState<string | null>(null)
   const glyphs = !data.hideGlyphs
+  const names = editing || !data.hideWordNames
+  const tName = WORD_TEMPLATES.find((t) => t.id === template)?.name ?? ''
   useEffect(() => {
     if (added) document.getElementById(`wcat-${added}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }, [added])
@@ -1000,20 +1005,20 @@ function WordsScreen({ data, update, onBack }: { data: Data; update: (d: Data) =
   const confirmPanel = (
     <div class="panel" role="alert">
       <p>{confirm === 'reset'
-        ? 'Put back the starter words? This replaces your categories and words, and can\'t be undone.'
+        ? `Start from ${tName}? This replaces your categories and words, and can't be undone.`
         : confirm ? `Remove ${confirm.name} and its ${confirm.words.length} words? This can't be undone.` : ''}</p>
       <div class="row">
         <button class="primary" onClick={() => {
-          if (confirm === 'reset') { update({ ...data, words: defaultWords() }); setPicked([]); setOpen(null); setConfirm(null); setAdded(null) }
+          if (confirm === 'reset') { update(applyWordTemplate(data, template)); setPicked([]); setOpen(null); setConfirm(null); setAdded(null) }
           else if (confirm) removeCat(confirm)
-        }}>{confirm === 'reset' ? 'Put them back' : 'Remove'}</button>
+        }}>{confirm === 'reset' ? 'Start from it' : 'Remove'}</button>
         <button class="secondary" onClick={() => setConfirm(null)}>Keep {confirm === 'reset' ? 'mine' : 'it'}</button>
       </div>
     </div>
   )
 
   return (
-    <main class="app words-page">
+    <main class={`app words-page${data.outlineWords ? ' outlined' : ''}`}>
       <Header title="Word Support" onBack={onBack}
         right={<button class="link" onClick={() => { setEditing(!editing); setOpen(null); setConfirm(null); setAdded(null) }}>{editing ? 'Done' : 'Edit'}</button>} />
 
@@ -1022,7 +1027,7 @@ function WordsScreen({ data, update, onBack }: { data: Data; update: (d: Data) =
           <div class="words-picked">
             {chosen.length ? chosen.map(({ w, c }) => (
               <button key={w.id} class="wchip" style={tint(c, w)} aria-label={`Unpick ${w.text}`} onClick={() => toggle(w.id)}>
-                {glyphs && <Glyph name={w.glyph} />}{w.text}
+                {glyphs && <Glyph name={w.glyph} />}{oneLine(w.text)}
               </button>
             )) : <span class="hint">Tap words to pick them, then Show big.</span>}
           </div>
@@ -1037,6 +1042,12 @@ function WordsScreen({ data, update, onBack }: { data: Data; update: (d: Data) =
         <div class="row">
           <button class="secondary" aria-pressed={!glyphs} onClick={() => update({ ...data, hideGlyphs: glyphs })}>
             {glyphs ? 'Hide all glyphs' : 'Show glyphs'}
+          </button>
+          <button class="secondary" aria-pressed={!!data.hideWordNames} onClick={() => update({ ...data, hideWordNames: !data.hideWordNames || undefined })}>
+            Hide category names
+          </button>
+          <button class="secondary" aria-pressed={!!data.outlineWords} onClick={() => update({ ...data, outlineWords: !data.outlineWords || undefined })}>
+            Outlined tiles
           </button>
         </div>
       )}
@@ -1061,16 +1072,16 @@ function WordsScreen({ data, update, onBack }: { data: Data; update: (d: Data) =
                       onClick={() => update(recolorWordCategory(data, c.id, name))} />
                   ))}
                 </div>
-              </> : <h2>{c.name}</h2>}
+              </> : names && <h2>{c.name}</h2>}
               <div class="wgroups">
                 {wordGroups(c.words).map((g) => (
-                  <div key={g[0].id} class={`wtiles${c.id === 'numbers' ? ' nums' : ''}`}>
+                  <div key={g[0].id} class={`wtiles${g.every((w) => /^\d+$/.test(w.text)) ? ' nums' : ''}${g[0].even ? ' even' : ''}`}>
                     {g.map((w, j) => {
                       const bare = !glyphs || !w.glyph
                       return (
                         <Fragment key={w.id}>
                           {w.space && j > 0 && <span class="wspace" aria-hidden="true" />}
-                          <button class={`wtile${bare ? ' bare' : ''}`} style={w.color ? tint(c, w) : undefined}
+                          <button class={`wtile${bare ? ' bare' : ''}${w.fill ? ' fill' : ''}`} style={w.color ? tint(c, w) : undefined}
                             aria-pressed={editing ? open?.id === w.id : picked.includes(w.id)}
                             onClick={() => (editing ? setOpen(open?.id === w.id ? null : { cat: c.id, id: w.id }) : toggle(w.id))}>
                             {!bare && <Glyph name={w.glyph} />}<span>{w.text}</span>
@@ -1093,9 +1104,16 @@ function WordsScreen({ data, update, onBack }: { data: Data; update: (d: Data) =
       </div>
 
       {editing && (
-        <div class="chips" id="wreset">
+        <div class="chips">
           <Adder label="Add a category" text="category" onAdd={addCat} />
-          <button class="secondary plain" onClick={() => setConfirm('reset')}>Put back the starter words</button>
+        </div>
+      )}
+      {editing && (
+        <div class="row wtemplate" id="wreset">
+          <select class="field-select" aria-label="Template" value={template} onChange={(ev) => { setTemplate(ev.currentTarget.value); setConfirm(null) }}>
+            {WORD_TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+          <button class="secondary" onClick={() => setConfirm('reset')}>Start from this template</button>
         </div>
       )}
       {editing && confirm === 'reset' && confirmPanel}
@@ -1120,7 +1138,7 @@ function WordEditor({ data, cat, word, update, onClose }: {
   return (
     <div class="panel wedit">
       <label class="h2" for={`wt-${word.id}`}>Word</label>
-      <input id={`wt-${word.id}`} value={text} onInput={(ev) => setText(ev.currentTarget.value)} />
+      <textarea id={`wt-${word.id}`} class="wtext" rows={text.includes('\n') ? 2 : 1} value={text} onInput={(ev) => setText(ev.currentTarget.value)} />
       <div class="row wglyph-row">
         <span class="h2">Glyph</span>
         {glyph ? <Glyph name={glyph} /> : <span class="muted">None</span>}
@@ -1141,6 +1159,10 @@ function WordEditor({ data, cat, word, update, onClose }: {
           onClick={() => update(styleWord(data, cat.id, word.id, { group: !word.group }))}>New group</button>
         <button class="secondary" aria-pressed={!!word.space} disabled={at <= 0}
           onClick={() => update(styleWord(data, cat.id, word.id, { space: !word.space }))}>Space before</button>
+        <button class="secondary" aria-pressed={!!word.fill}
+          onClick={() => update(styleWord(data, cat.id, word.id, { fill: !word.fill }))}>Filled</button>
+        {(at === 0 || word.group) && <button class="secondary" aria-pressed={!!word.even}
+          onClick={() => update(styleWord(data, cat.id, word.id, { even: !word.even }))}>Even widths</button>}
       </div>
       <div class="row">
         <button class="secondary" disabled={at <= 0} onClick={() => update(moveWord(data, cat.id, word.id, -1))}>↑ Earlier</button>
@@ -1225,7 +1247,7 @@ function BigWords({ words, glyphs, onClose }: { words: Picked[]; glyphs: boolean
     <div class="bigwords" ref={outer} role="button" tabIndex={0} aria-label="Close big words" onClick={onClose}>
       <div class="bigwords-in" ref={inner}>
         {words.map(({ w, c }) => (
-          <span key={w.id} class="bw" style={tint(c, w)}>{glyphs && <Glyph name={w.glyph} />}<span>{w.text}</span></span>
+          <span key={w.id} class="bw" style={tint(c, w)}>{glyphs && <Glyph name={w.glyph} />}<span>{oneLine(w.text)}</span></span>
         ))}
       </div>
       <span class="bigwords-hint">Tap anywhere to go back</span>

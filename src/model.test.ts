@@ -361,3 +361,26 @@ describe('reworded Inside My Body', () => {
     expect(senseGroupItems(u, 'inside', '', starters)).toContain('Noticing Hunger')
   })
 })
+
+describe('word templates', () => {
+  it('starts from the simple board and its look, and back to the starter words', async () => {
+    const { applyWordTemplate, defaultWords, wordGroups, styleWord } = await import('./model')
+    const d = applyWordTemplate({ ...defaultData(), hideGlyphs: false }, 'simple')
+    expect(d.hideGlyphs && d.hideWordNames && d.outlineWords).toBe(true)
+    const cats = d.words ?? []
+    expect(cats.map((c) => c.name)).toEqual(['Numbers', 'Answers', 'Check In', 'Hearing', 'Body', 'Left Out', 'Feelings', 'What Helps'])
+    expect(wordGroups(cats[0].words).map((g) => g.map((w) => w.text))).toEqual([
+      ['0', '1', '2', '3', '4', '5'], ['6', '7', '8', '9', '10'], ['Lower', 'Same', 'Higher']])
+    expect(cats[0].words.find((w) => w.text === 'Lower')).toMatchObject({ group: true, even: true, color: 'blue' })
+    expect(cats[2].words.map((w) => [w.text, !!w.fill])).toEqual([['Still OK', true], ["It's Too Much.\nStop. Help.", true]])
+    expect(cats.flatMap((c) => c.words).every((w) => !w.glyph)).toBe(true)
+    const back = applyWordTemplate(d, 'starter')
+    expect(back.hideGlyphs || back.hideWordNames || back.outlineWords).toBeFalsy()
+    expect(back.words?.map((c) => c.id)).toEqual(defaultWords().map((c) => c.id))
+    expect(applyWordTemplate(d, 'nope')).toBe(d)
+    const w = cats[1].words[0]
+    const filled = styleWord(d, cats[1].id, w.id, { fill: true, even: true })
+    expect(filled.words?.[1].words[0]).toMatchObject({ fill: true, even: true })
+    expect(styleWord(filled, cats[1].id, w.id, { fill: false }).words?.[1].words[0].fill).toBeUndefined()
+  })
+})

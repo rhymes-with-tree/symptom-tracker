@@ -93,6 +93,10 @@ export interface Data {
   helpFirst?: boolean
   /** Hides every glyph on My Word Support (the words keep theirs, so showing them again brings them back). */
   hideGlyphs?: boolean
+  /** My Word Support hides the category names when you're picking words (they still show in Edit). */
+  hideWordNames?: boolean
+  /** My Word Support shows white tiles with a colored outline and black words, in one column. */
+  outlineWords?: boolean
 }
 
 export type SensePref = 'like' | 'dislike'
@@ -406,15 +410,19 @@ export function upgrade(d: Data): Data {
 /**
  * One word on My Word Support, with a Material Symbols glyph name ('' for none).
  * color is a WORD_COLORS name that overrides the category's; group starts a new cluster of tiles;
- * space leaves a small gap before the tile.
+ * space leaves a small gap before the tile; fill colors the whole tile in; even (on a group's first word)
+ * shares the row out evenly between that group's tiles. A line break in text is kept on the tile.
  */
-export interface Word { id: string; text: string; glyph: string; color?: string; group?: boolean; space?: boolean }
+export interface Word {
+  id: string; text: string; glyph: string; color?: string; group?: boolean; space?: boolean; fill?: boolean; even?: boolean
+}
 /** A group of words, tinted with one of WORD_COLORS. */
 export interface WordCategory { id: string; name: string; color: string; words: Word[] }
 
 /** Category tints for My Word Support, in the order they're offered. */
 export const WORD_COLORS: Record<string, string> = {
-  copper: '#BD5538', peach: '#E16A4A', amber: '#ECA818', lime: '#B3B94B', sage: '#6AA673', blue: '#73A7AE', plum: '#B94588',
+  copper: '#BD5538', peach: '#E16A4A', amber: '#ECA818', lime: '#B3B94B', olive: '#83853E', sage: '#6AA673', blue: '#73A7AE',
+  plum: '#B94588', wine: '#75355B',
 }
 
 const W = (s: string): Word[] => s.split('|').map((x) => {
@@ -438,6 +446,49 @@ export const defaultWords = (): WordCategory[] => [
   { id: 'locations', name: 'Body Locations', color: 'amber', words: W('Head~face|Throat~record_voice_over|Chest~cardiology|Stomach~gastroenterology|Hands~front_hand|Legs~directions_walk|All over~accessibility') },
   { id: 'dissociation', name: 'Dissociation', color: 'lime', words: W('Foggy~foggy|Floating~cloud') },
 ]
+
+/**
+ * One word for a template, written as `text` with optional marks after a `~`:
+ * a WORD_COLORS name, `+` new group, `=` even widths, `#` filled. A backslash-n in text is a line break.
+ */
+const T = (spec: string): Word[] => spec.split('|').map((x) => {
+  const [text, marks = ''] = x.split('~')
+  const w: Word = { id: newId(), text: text.replace(/\\n/g, '\n'), glyph: '' }
+  for (const m of marks.split(' ').filter(Boolean)) {
+    if (m === '+') w.group = true
+    else if (m === '=') w.even = true
+    else if (m === '#') w.fill = true
+    else if (WORD_COLORS[m]) w.color = m
+  }
+  return w
+})
+
+/** The simple board: outlined tiles, no glyphs, no category names, in tidy rows. */
+export const simpleWords = (): WordCategory[] => [
+  { id: 'scale', name: 'Numbers', color: 'plum', words: T('0|1|2|3|4|5|6~+ wine|7~wine|8~wine|9~wine|10~wine|Lower~+ = blue|Same~blue|Higher~blue') },
+  { id: 'answers', name: 'Answers', color: 'lime', words: T("Yes|I don't know~amber|No~copper|Words stuck~+|Need Time") },
+  { id: 'checkin', name: 'Check In', color: 'copper', words: T("Still OK~# olive|It's Too Much.\\nStop. Help.~#") },
+  { id: 'hearing', name: 'Hearing', color: 'sage', words: T("Background Noise Too Loud~= blue|Didn't Hear,\\nRepeat?~+ =|Didn't Understand,\\nRephrase?") },
+  { id: 'body', name: 'Body', color: 'blue', words: T("Can't breathe~=|Shaky~wine|Lump in Throat~+ =|Spinning~wine|Heart Racing~+ =|Foggy~wine|Nauseous~+ =|Floating~wine") },
+  { id: 'left-out', name: 'Left Out', color: 'blue', words: T('Alone|Unimportant|Misunderstood~+|Ignored') },
+  { id: 'feelings', name: 'Feelings', color: 'plum', words: T('Overwhelmed|Anxious~+ = amber|Sad~blue|Angry~copper') },
+  { id: 'helps', name: 'What Helps', color: 'blue', words: T('Water|Electrolytes|Inhaler~+|Fresh Air|Weighted Blanket~+') },
+]
+
+/** Boards you can start My Word Support from. Starting from one replaces your words and sets how the board looks. */
+export const WORD_TEMPLATES: { id: string; name: string; words: () => WordCategory[]; look: Pick<Data, 'hideGlyphs' | 'hideWordNames' | 'outlineWords'> }[] = [
+  { id: 'starter', name: 'Starter words', words: defaultWords, look: { hideGlyphs: false, hideWordNames: false, outlineWords: false } },
+  { id: 'simple', name: 'Simple board', words: simpleWords, look: { hideGlyphs: true, hideWordNames: true, outlineWords: true } },
+]
+
+/** Replaces the board with a template's words and look. */
+export function applyWordTemplate(d: Data, id: string): Data {
+  const t = WORD_TEMPLATES.find((x) => x.id === id)
+  if (!t) return d
+  const out: Data = { ...d, words: t.words() }
+  for (const [k, v] of Object.entries(t.look) as [keyof typeof t.look, boolean][]) { if (v) out[k] = true; else delete out[k] }
+  return out
+}
 
 /** Glyphs offered when editing a word: every starter glyph, then a few more. */
 export const WORD_GLYPHS = [...new Set([
@@ -463,7 +514,7 @@ export const editWord = (d: Data, cat: string, id: string, text: string, glyph: 
 }))
 
 /** How a word sits among the others: its own color (or '' to match the category), a new group, a space before it. */
-export interface WordLook { color?: string; group?: boolean; space?: boolean }
+export interface WordLook { color?: string; group?: boolean; space?: boolean; fill?: boolean; even?: boolean }
 
 /** Changes a word's color, group or space; leaving something out keeps it as it was. */
 export const styleWord = (d: Data, cat: string, id: string, look: WordLook): Data => mapCat(d, cat, (c) => ({
@@ -473,6 +524,8 @@ export const styleWord = (d: Data, cat: string, id: string, look: WordLook): Dat
     if (look.color !== undefined) { if (WORD_COLORS[look.color]) out.color = look.color; else delete out.color }
     if (look.group !== undefined) { if (look.group) out.group = true; else delete out.group }
     if (look.space !== undefined) { if (look.space) out.space = true; else delete out.space }
+    if (look.fill !== undefined) { if (look.fill) out.fill = true; else delete out.fill }
+    if (look.even !== undefined) { if (look.even) out.even = true; else delete out.even }
     return out
   }),
 }))

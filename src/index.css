@@ -246,3 +246,28 @@ textarea.note { display: block; margin-top: 8px; min-height: 64px; field-sizing:
 .word-item .x:disabled { opacity: .3; cursor: default; }
 .word-rename { flex: 1; min-width: 0; font-size: 17px; border-color: transparent; background: transparent; padding: 0 8px; }
 .word-rename:focus { border-color: var(--brand); background: var(--field); }
+
+/* Line breaks typed into a word stay on its tile. */
+.wtile span { white-space: pre-line; }
+.wtext { resize: vertical; font: inherit; }
+/* Filled: the whole tile in its color, with white words. */
+.wtile.fill { background: var(--k); color: #fff; }
+/* Even widths: the group's tiles share the row equally. */
+.wtiles.even::after { display: none; }
+.wtiles.even .wtile { flex: 1 1 0; min-width: 0; }
+.wtemplate .field-select { flex: 1 1 160px; }
+
+/* Outlined tiles: one centered column, white tiles with a colored outline and black words, no category cards. */
+.words-page.outlined .wcats { columns: auto; max-width: 440px; margin: 0 auto; }
+.words-page.outlined .wcat { background: none; border: none; padding: 0 4px; margin: 0 0 40px; gap: 10px; }
+.words-page.outlined .wgroups { gap: 12px; }
+.words-page.outlined .wtiles { justify-content: center; gap: 12px 14px; }
+.words-page.outlined .wtiles::after { display: none; }
+.words-page.outlined .wtile { background: #fff; color: #000; border: 2px solid var(--k); border-radius: 6px; font-weight: 700; font-size: calc(16px * var(--fs, 1));
+  flex: 0 0 auto; min-width: 0; padding: 8px 18px; min-height: 44px; }
+.words-page.outlined .wtiles.even .wtile { flex: 1 1 0; }
+.words-page.outlined .wtiles.nums .wtile { flex: 0 0 auto; min-width: 40px; min-height: 40px; padding: 4px 6px; font-size: calc(16px * var(--fs, 1)); }
+.words-page.outlined .wtile.fill { background: var(--k); color: #fff; min-height: 60px; padding: 8px 22px; }
+.words-page.outlined .wtile[aria-pressed='true'] { background: color-mix(in srgb, var(--k) 30%, #fff); box-shadow: 0 0 0 3px var(--ink); }
+.words-page.outlined .wtile.fill[aria-pressed='true'] { background: var(--k); }
+.words-page.outlined .wchip { background: #fff; color: #000; border-radius: 8px; }

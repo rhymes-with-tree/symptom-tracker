@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import {
   EFFECTS, SENSES, addFavorite, addFavoriteList, moveFavorite, removeFavorite, removeFavoriteList, addFavoriteGroup, moveFavoriteGroup, removeFavoriteGroup, renameFavoriteGroup, moveFavoriteTo, favoriteCount, type FavoriteList, type FavoriteGroup, SEVERITIES, addSenseItem, cleanNotes, prefOf, removeSenseItem, senseGroupItems, setSensePref, effectLabel, severityLabel, effectPattern, evidence, hasExamples, newId, STARTERS, vocabulary, withoutExamples,
   type Data, type Effect, type SensePref, type Entry, type NoteSection, type Pattern, type Severity, type Tracker,
-  WORD_COLORS, WORD_GLYPHS, addWord, addWordCategory, editWord, moveWord, moveWordCategory, moveWordTo, recolorWordCategory,
+  WORD_COLORS, WORD_GLYPHS, WORD_SIZES, addWord, addWordCategory, editWord, moveWord, moveWordCategory, moveWordTo, recolorWordCategory,
   removeWord, removeWordCategory, renameWordCategory, styleWord, wordGroups, WORD_TEMPLATES, applyWordTemplate, type Word, type WordCategory,
   addTrackerWord, moveTrackerWord, removeTrackerWord, rememberWords, renameTrackerWord, trackerWords, type WordSection,
 } from './model'
@@ -967,6 +967,10 @@ function TrackerWordsScreen({ data, id, update, onBack }: { data: Data; id: stri
 const oneLine = (t: string) => t.replace(/\s*\n\s*/g, ' ')
 const tint = (c: WordCategory, w?: Word) => `--k:${WORD_COLORS[w?.color ?? ''] ?? WORD_COLORS[c.color] ?? WORD_COLORS.blue}`
 type Picked = { w: Word; c: WordCategory }
+/** A tile's own color and text size, when the word has them. */
+const wordStyle = (c: WordCategory, w: Word) =>
+  [w.color && tint(c, w), WORD_SIZES[w.size ?? ''] && `--fs:${WORD_SIZES[w.size!]}`].filter(Boolean).join(';') || undefined
+const SIZE_NAMES: [string, string][] = [['small', 'Small'], ['', 'Normal'], ['big', 'Big'], ['bigger', 'Bigger']]
 
 function WordsScreen({ data, update, onBack }: { data: Data; update: (d: Data) => void; onBack: () => void }) {
   const cats = data.words ?? []
@@ -1081,7 +1085,7 @@ function WordsScreen({ data, update, onBack }: { data: Data; update: (d: Data) =
                       return (
                         <Fragment key={w.id}>
                           {w.space && j > 0 && <span class="wspace" aria-hidden="true" />}
-                          <button class={`wtile${bare ? ' bare' : ''}${w.fill ? ' fill' : ''}`} style={w.color ? tint(c, w) : undefined}
+                          <button class={`wtile${bare ? ' bare' : ''}${w.fill ? ' fill' : ''}`} style={wordStyle(c, w)}
                             aria-pressed={editing ? open?.id === w.id : picked.includes(w.id)}
                             onClick={() => (editing ? setOpen(open?.id === w.id ? null : { cat: c.id, id: w.id }) : toggle(w.id))}>
                             {!bare && <Glyph name={w.glyph} />}<span>{w.text}</span>
@@ -1153,6 +1157,13 @@ function WordEditor({ data, cat, word, update, onClose }: {
             onClick={() => update(styleWord(data, cat.id, word.id, { color: name === cat.color ? '' : name }))} />
         ))}
         {word.color && <button type="button" class="link" onClick={() => update(styleWord(data, cat.id, word.id, { color: '' }))}>Match {cat.name}</button>}
+      </div>
+      <span class="h2">Size</span>
+      <div class="row wsizes">
+        {SIZE_NAMES.map(([k, label]) => (
+          <button key={label} type="button" class="secondary" aria-pressed={(word.size ?? '') === k}
+            onClick={() => update(styleWord(data, cat.id, word.id, { size: k }))}>{label}</button>
+        ))}
       </div>
       <div class="row">
         <button class="secondary" aria-pressed={!!word.group} disabled={at <= 0}

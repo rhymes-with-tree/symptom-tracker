@@ -410,12 +410,15 @@ export function upgrade(d: Data): Data {
 /**
  * One word on My Word Support, with a Material Symbols glyph name ('' for none).
  * color is a WORD_COLORS name that overrides the category's; group starts a new cluster of tiles;
- * space leaves a small gap before the tile; fill colors the whole tile in; even (on a group's first word)
- * shares the row out evenly between that group's tiles. A line break in text is kept on the tile.
+ * space leaves a small gap before the tile; size is a WORD_SIZES name (left out for normal); fill colors the whole
+ * tile in; even (on a group's first word) shares the row out evenly between that group's tiles. A line break in text is kept on the tile.
  */
 export interface Word {
-  id: string; text: string; glyph: string; color?: string; group?: boolean; space?: boolean; fill?: boolean; even?: boolean
+  id: string; text: string; glyph: string; color?: string; group?: boolean; space?: boolean; size?: string; fill?: boolean; even?: boolean
 }
+
+/** Text sizes a word's tile can have, as a scale of the normal size. */
+export const WORD_SIZES: Record<string, number> = { small: 0.85, big: 1.3, bigger: 1.6 }
 /** A group of words, tinted with one of WORD_COLORS. */
 export interface WordCategory { id: string; name: string; color: string; words: Word[] }
 
@@ -513,10 +516,10 @@ export const editWord = (d: Data, cat: string, id: string, text: string, glyph: 
   ...c, words: c.words.map((w) => (w.id === id ? { ...w, text: text.trim() || w.text, glyph } : w)),
 }))
 
-/** How a word sits among the others: its own color (or '' to match the category), a new group, a space before it. */
-export interface WordLook { color?: string; group?: boolean; space?: boolean; fill?: boolean; even?: boolean }
+/** How a word sits among the others: its own color (or '' to match the category), a new group, a space before it, its text size ('' for normal), filled, even widths. */
+export interface WordLook { color?: string; group?: boolean; space?: boolean; size?: string; fill?: boolean; even?: boolean }
 
-/** Changes a word's color, group or space; leaving something out keeps it as it was. */
+/** Changes a word's color, group, space or size; leaving something out keeps it as it was. */
 export const styleWord = (d: Data, cat: string, id: string, look: WordLook): Data => mapCat(d, cat, (c) => ({
   ...c, words: c.words.map((w) => {
     if (w.id !== id) return w
@@ -524,6 +527,7 @@ export const styleWord = (d: Data, cat: string, id: string, look: WordLook): Dat
     if (look.color !== undefined) { if (WORD_COLORS[look.color]) out.color = look.color; else delete out.color }
     if (look.group !== undefined) { if (look.group) out.group = true; else delete out.group }
     if (look.space !== undefined) { if (look.space) out.space = true; else delete out.space }
+    if (look.size !== undefined) { if (WORD_SIZES[look.size]) out.size = look.size; else delete out.size }
     if (look.fill !== undefined) { if (look.fill) out.fill = true; else delete out.fill }
     if (look.even !== undefined) { if (look.even) out.even = true; else delete out.even }
     return out

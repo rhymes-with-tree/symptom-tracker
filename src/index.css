@@ -204,11 +204,11 @@ textarea.note { display: block; margin-top: 8px; min-height: 64px; field-sizing:
 /* Takes the spare room on the last row, so a word on its own stays tile-sized instead of stretching. */
 .wtiles::after { content: ''; flex: 1000 1 0; }
 .wtile { min-height: 64px; padding: 6px; border-radius: 10px; border: 2px solid transparent; background: color-mix(in srgb, var(--k) 24%, var(--bg));
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 15px; font-weight: 600; line-height: 1.15;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: calc(15px * var(--fs, 1)); font-weight: 600; line-height: 1.15;
   text-align: center; overflow-wrap: normal; word-break: normal; hyphens: manual; touch-action: manipulation;
   flex: 1 0 auto; min-width: calc((100% - 12px) / 3); max-width: 100%; }
 .wtiles.nums .wtile { min-width: calc((100% - 30px) / 6); }
-.wtiles.nums .wtile { min-height: 52px; font-size: 22px; }
+.wtiles.nums .wtile { min-height: 52px; font-size: calc(22px * var(--fs, 1)); }
 .wtile[aria-pressed='true'] { border-color: var(--ink); }
 .wgroups { display: flex; flex-direction: column; gap: 16px; }
 /* A tile with no glyph showing: as short as a row of text, and only as wide as its words. */
@@ -216,6 +216,8 @@ textarea.note { display: block; margin-top: 8px; min-height: 64px; field-sizing:
 .wtiles.nums .wtile.bare { min-width: calc((100% - 30px) / 6); min-height: 52px; padding: 6px; }
 /* Space before: a small gap that doesn't grow. */
 .wspace { flex: none; width: 18px; }
+.wtile .gl { font-size: calc(26px * var(--fs, 1)); }
+.wsizes > * { flex: 1 1 0; padding: 0 8px; }
 .wedit .secondary[aria-pressed='true'] { background: var(--words); color: #fff; }
 .wswatches { display: flex; flex-wrap: wrap; gap: 6px; }
 .wsw { width: 36px; height: 36px; border-radius: 50%; border: 3px solid transparent; background: var(--k); }
@@ -261,10 +263,10 @@ textarea.note { display: block; margin-top: 8px; min-height: 64px; field-sizing:
 .words-page.outlined .wgroups { gap: 12px; }
 .words-page.outlined .wtiles { justify-content: center; gap: 12px 14px; }
 .words-page.outlined .wtiles::after { display: none; }
-.words-page.outlined .wtile { background: #fff; color: #000; border: 2px solid var(--k); border-radius: 6px; font-weight: 700; font-size: 16px;
+.words-page.outlined .wtile { background: #fff; color: #000; border: 2px solid var(--k); border-radius: 6px; font-weight: 700; font-size: calc(16px * var(--fs, 1));
   flex: 0 0 auto; min-width: 0; padding: 8px 18px; min-height: 44px; }
 .words-page.outlined .wtiles.even .wtile { flex: 1 1 0; }
-.words-page.outlined .wtiles.nums .wtile { flex: 0 0 auto; min-width: 40px; min-height: 40px; padding: 4px 6px; font-size: 16px; }
+.words-page.outlined .wtiles.nums .wtile { flex: 0 0 auto; min-width: 40px; min-height: 40px; padding: 4px 6px; font-size: calc(16px * var(--fs, 1)); }
 .words-page.outlined .wtile.fill { background: var(--k); color: #fff; min-height: 60px; padding: 8px 22px; }
 .words-page.outlined .wtile[aria-pressed='true'] { background: color-mix(in srgb, var(--k) 30%, #fff); box-shadow: 0 0 0 3px var(--ink); }
 .words-page.outlined .wtile.fill[aria-pressed='true'] { background: var(--k); }
